@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Writing pad</title>
+  <!-- build:css -->
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <link rel="stylesheet" href="css/photos.css">
+  <link rel="stylesheet" href="css/controls.css">
+  <link rel="stylesheet" href="css/tags.css">
+  <link rel="stylesheet" href="css/assistant.css">
+  <link rel="stylesheet" href="css/photo-edit.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <!-- endbuild -->
+</head>
+
+<body>
+  <div class="app" id="app">
+    <aside class="side">
+      <div class="top">
+        <input id="q" type="search" placeholder="Search notes" aria-label="Search notes">
+        <button class="new" id="new">New</button>
+      </div>
+      <div id="tagbar" class="tagbar" hidden></div>
+      <div id="list"></div>
+      <button class="foot" id="binBtn">Recently deleted</button>
+    </aside>
+    <main class="main">
+      <div class="bar">
+        <button class="btn" id="back">← Notes</button>
+        <span class="sp"></span>
+        <button class="ibt" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"
+            width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M9 14L4 9l5-5" />
+            <path d="M4 9h10a6 6 0 010 12h-3" />
+          </svg></button>
+        <button class="ibt" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24"
+            width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M15 14l5-5-5-5" />
+            <path d="M20 9H10a6 6 0 000 12h3" />
+          </svg></button>
+        <label class="btn" for="pic">Photo</label>
+        <input type="file" id="pic" accept="image/*" multiple hidden>
+        <div class="mwrap">
+          <button class="ibt" id="more" aria-label="More options" title="More"><svg viewBox="0 0 24 24" width="18"
+              height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <circle cx="5" cy="12" r="1.4" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+              <circle cx="19" cy="12" r="1.4" fill="currentColor" />
+            </svg></button>
+          <div id="menu" hidden>
+            <button data-a="pin">Pin note</button>
+            <hr>
+            <button data-a="html">Export this note (web page)</button>
+            <button data-a="md">Export this note (text)</button>
+            <hr>
+            <button data-a="backup">Back up all notes</button>
+            <button data-a="restore">Restore from backup…</button>
+            <hr>
+            <button data-a="bin" class="danger">Move note to Recently deleted</button>
+          </div>
+        </div>
+      </div>
+      <input id="title" placeholder="Title" aria-label="Title">
+      <div id="stat"></div>
+      <div class="tags" id="tags">
+        <span id="chips"></span>
+        <input id="tagin" placeholder="+ tag" list="taglist" aria-label="Add a tag" autocomplete="off"
+          autocapitalize="off" spellcheck="false">
+        <datalist id="taglist"></datalist>
+      </div>
+      <div class="fmt" id="fmt" role="toolbar" aria-label="Formatting">
+        <button class="ibt" data-f="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+        <button class="ibt" data-f="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+        <button class="ibt" data-f="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>
+        <i class="vs"></i>
+        <button class="ibt" data-b="h1" title="Big heading" aria-label="Big heading">H1</button>
+        <button class="ibt" data-b="h2" title="Small heading" aria-label="Small heading">H2</button>
+        <i class="vs"></i>
+        <button class="ibt" data-b="ul" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 24 24"
+            width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M9 6h11M9 12h11M9 18h11" />
+            <circle cx="4.5" cy="6" r="1.2" fill="currentColor" />
+            <circle cx="4.5" cy="12" r="1.2" fill="currentColor" />
+            <circle cx="4.5" cy="18" r="1.2" fill="currentColor" />
+          </svg></button>
+        <button class="ibt" data-b="ol" title="Numbered list" aria-label="Numbered list">1.</button>
+        <button class="ibt" data-b="todo" title="Checklist" aria-label="Checklist"><svg viewBox="0 0 24 24" width="18"
+            height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="3" />
+            <path d="M8 12l3 3 5-6" />
+          </svg></button>
+        <i class="vs" id="aiSep" hidden></i>
+        <button class="ibt" id="aiBtn" title="Ask Claude" aria-label="Ask Claude" hidden><svg viewBox="0 0 24 24"
+            width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+            <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+          </svg></button>
+      </div>
+      <div class="aiwrap">
+        <div id="ai" hidden role="dialog" aria-label="Ask Claude">
+          <div class="aih"><strong>Ask Claude</strong><button class="ibt" id="aiClose" aria-label="Close">×</button>
+          </div>
+          <div class="aictx" id="aiCtx"></div>
+          <div class="aiact">
+            <button data-t="fix" data-need>Fix spelling &amp; grammar</button>
+            <button data-t="improve" data-need>Improve writing</button>
+            <button data-t="shorter" data-need>Make shorter</button>
+            <button data-t="summary">Summarize note</button>
+            <button data-t="title">Suggest a title</button>
+          </div>
+          <div class="aiask"><input id="aiQ" placeholder="Or ask for something else…"
+              aria-label="Ask Claude anything about this text" autocomplete="off"><button class="btn"
+              id="aiGo">Ask</button></div>
+          <div id="aiRes" hidden>
+            <div id="aiTxt"></div>
+            <div class="aibtns" id="aiBtns"></div>
+          </div>
+        </div>
+      </div>
+      <div id="doc">
+        <div id="ed" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note">
+        </div>
+        <div id="sel"><i class="hd" data-c="nw"></i><i class="hd" data-c="ne"></i><i class="hd" data-c="sw"></i><i
+            class="hd" data-c="se"></i><em class="pct"></em><button class="dl" aria-label="Remove photo"></button>
+          <div class="pp" id="pp"><button class="pb" data-pa="cap" title="Caption" aria-label="Caption"><svg
+                viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7h16M4 12h16M4 17h9" />
+              </svg></button><button class="pb" data-pa="l" title="Rotate left" aria-label="Rotate left"><svg
+                viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg></button><button class="pb" data-pa="r" title="Rotate right" aria-label="Rotate right"><svg
+                viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+                <path d="M21 3v5h-5" />
+              </svg></button><button class="pb" data-pa="crop" title="Crop" aria-label="Crop"><svg viewBox="0 0 24 24"
+                width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+                <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+              </svg></button><input id="capIn" class="capin" placeholder="Add a caption…" maxlength="140"
+              aria-label="Photo caption" autocomplete="off" hidden><button class="pb" data-pa="ok" title="Save caption"
+              aria-label="Save caption" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12l5 5 9-10" />
+              </svg></button></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="toast"><span></span><button hidden></button></div>
+  <input type="file" id="rst" accept=".json,application/json" hidden>
+  <div id="view" hidden><img alt="Photo"></div>
+  <div id="crop" hidden role="dialog" aria-label="Crop photo">
+    <div class="crbar">
+      <button class="btn" id="crCancel">Cancel</button>
+      <div class="crratios" id="crRatios"><button data-r="0" class="on">Free</button><button
+          data-r="1">1:1</button><button data-r="1.3333">4:3</button><button data-r="0.75">3:4</button><button
+          data-r="1.7778">16:9</button></div>
+      <button class="btn pri" id="crApply">Apply</button>
+    </div>
+    <div class="crstage" id="crStage"><canvas id="crCv"></canvas></div>
+  </div>
+  <!-- build:js -->
+  <script src="js/state.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/photos.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/notes.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/tags.js"></script>
+  <script src="js/gestures.js"></script>
+  <script src="js/photo-move.js"></script>
+  <script src="js/photo-edit.js"></script>
+  <script src="js/crop.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/formatting.js"></script>
+  <script src="js/assistant.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/main.js"></script>
+  <!-- endbuild -->
+</body>
+
+</html>

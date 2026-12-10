@@ -1,0 +1,170 @@
+/* Writing pad — buttons, the more-menu, bin footer, toast message and formatting bar */
+.sp {
+    flex: 1
+}
+
+.ibt {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    display: grid;
+    place-items: center;
+    cursor: pointer
+}
+
+.ibt:disabled {
+    opacity: .35;
+    cursor: default
+}
+
+.mwrap {
+    position: relative
+}
+
+#menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+    min-width: 240px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+    padding: 6px
+}
+
+#menu[hidden] {
+    display: none
+}
+
+#menu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: inherit;
+    font: 14px system-ui, sans-serif;
+    cursor: pointer
+}
+
+#menu button:hover:not(:disabled) {
+    background: var(--bg)
+}
+
+#menu button:disabled {
+    opacity: .4;
+    cursor: default
+}
+
+#menu hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 6px 0
+}
+
+#menu .danger {
+    color: #d64545
+}
+
+.foot {
+    margin: 0 8px 10px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: none;
+    color: var(--muted);
+    font: 14px system-ui, sans-serif;
+    cursor: pointer;
+    text-align: left
+}
+
+.item.bin {
+    cursor: default
+}
+
+.acts {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px
+}
+
+.acts button {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    padding: 4px 12px;
+    font: 13px system-ui, sans-serif;
+    cursor: pointer
+}
+
+#toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 16px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    max-width: calc(100vw - 32px);
+    background: #2a2723;
+    color: #fff;
+    border-radius: 12px;
+    padding: 10px 16px;
+    font: 14px system-ui, sans-serif;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+    transition: opacity .2s, transform .2s
+}
+
+#toast.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    pointer-events: auto
+}
+
+#toast button {
+    background: none;
+    border: 0;
+    color: #ffb48f;
+    font: 600 14px system-ui, sans-serif;
+    cursor: pointer;
+    padding: 0
+}
+
+.fmt {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 0 0 10px;
+    overflow-x: auto;
+    flex: none
+}
+
+.fmt .ibt {
+    font: 600 14px system-ui, sans-serif
+}
+
+.vs {
+    width: 1px;
+    height: 20px;
+    background: var(--line);
+    margin: 0 2px;
+    flex: none
+}
+
+.ibt.on {
+    background: var(--accent);
+    color: var(--on);
+    border-color: var(--accent)
+}

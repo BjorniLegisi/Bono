@@ -1,0 +1,2555 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Writing pad</title>
+  <style>
+    /* Writing pad — colours, page layout, notes sidebar, top bar and title */
+    :root {
+      --bg: #faf8f4;
+      --surface: #fff;
+      --text: #1f1d1a;
+      --muted: #7a746b;
+      --line: #e6e1d8;
+      --accent: #b4532a;
+      --on: #fff;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      color-scheme: light
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #161513;
+        --surface: #211f1c;
+        --text: #ece8e1;
+        --muted: #9a9388;
+        --line: #302d29;
+        --accent: #e08a5c;
+        --on: #1a1410;
+        color-scheme: dark
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #161513;
+      --surface: #211f1c;
+      --text: #ece8e1;
+      --muted: #9a9388;
+      --line: #302d29;
+      --accent: #e08a5c;
+      --on: #1a1410;
+      color-scheme: dark
+    }
+
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px)
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif
+    }
+
+    .app {
+      display: flex;
+      height: 100%
+    }
+
+    .side {
+      width: 300px;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      min-height: 0
+    }
+
+    .top {
+      display: flex;
+      gap: 8px;
+      padding: 12px
+    }
+
+    #q {
+      flex: 1;
+      min-width: 0;
+      font: 16px system-ui, sans-serif;
+      color: inherit;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 12px;
+      outline: 0
+    }
+
+    .new {
+      background: var(--accent);
+      color: var(--on);
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font: 600 15px system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    #list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 8px 8px
+    }
+
+    .item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: inherit;
+      font: inherit;
+      cursor: pointer
+    }
+
+    .item strong {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .item span {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .item.on,
+    .item:hover {
+      background: var(--surface)
+    }
+
+    .empty {
+      color: var(--muted);
+      padding: 12px;
+      margin: 0
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      padding: 0 24px
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 0 4px
+    }
+
+    .btn {
+      background: none;
+      border: 1px solid var(--line);
+      color: inherit;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font: 14px system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    #back {
+      display: none
+    }
+
+    #title {
+      border: 0;
+      background: none;
+      font: 600 28px/1.3 Georgia, "Iowan Old Style", serif;
+      color: inherit;
+      outline: 0;
+      width: 100%;
+      padding: 8px 0
+    }
+
+    #stat {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 0 0 8px
+    }
+
+    /* Writing pad — the writing surface: text flow, headings, lists and checklists */
+    /* the page: one continuous editable flow, like a Word document */
+    #doc {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden
+    }
+
+    #ed {
+      min-height: 100%;
+      padding-bottom: 24px;
+      outline: 0;
+      display: flow-root;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      font: 18px/1.7 Georgia, "Iowan Old Style", serif;
+      cursor: text
+    }
+
+    #ed>div {
+      position: relative;
+      min-height: 1.7em
+    }
+
+    #ed>div[data-p=h1] {
+      font-size: 1.55em;
+      font-weight: 700;
+      line-height: 1.3;
+      margin: .5em 0 .2em
+    }
+
+    #ed>div[data-p=h2] {
+      font-size: 1.25em;
+      font-weight: 700;
+      line-height: 1.35;
+      margin: .4em 0 .15em
+    }
+
+    #ed>div[data-p=ul],
+    #ed>div[data-p=ol],
+    #ed>div[data-p=todo] {
+      padding-left: 1.7em
+    }
+
+    #ed>div[data-p=ul]::before {
+      content: "•";
+      position: absolute;
+      left: .5em
+    }
+
+    #ed>div[data-p=ol] {
+      counter-increment: ol
+    }
+
+    #ed>div:not([data-p=ol]) {
+      counter-reset: ol
+    }
+
+    #ed>div[data-p=ol]::before {
+      content: counter(ol) ".";
+      position: absolute;
+      left: 0;
+      width: 1.35em;
+      text-align: right;
+      color: var(--muted)
+    }
+
+    #ed>div[data-p=todo]::before {
+      content: "";
+      position: absolute;
+      left: .1em;
+      top: .48em;
+      width: 1.05em;
+      height: 1.05em;
+      border: 2px solid var(--muted);
+      border-radius: 5px;
+      cursor: pointer
+    }
+
+    #ed>div[data-p=todo][data-c="1"]::before {
+      content: "✓";
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on);
+      font: 700 .72em/1 system-ui, sans-serif
+    }
+
+    #ed>div[data-p=todo][data-c="1"] {
+      color: var(--muted);
+      text-decoration: line-through
+    }
+
+    #ed.empty>div:first-child::after {
+      content: "Start writing…";
+      position: absolute;
+      left: 0;
+      top: 2px;
+      color: var(--muted);
+      pointer-events: none
+    }
+
+    #ed.empty>div[data-p]:first-child::after {
+      left: 1.7em
+    }
+
+    /* Writing pad — photos in the note, selection frame, dragging, full-screen viewer */
+    .ph {
+      position: relative;
+      z-index: 2;
+      display: inline-block;
+      vertical-align: bottom;
+      max-width: 100%;
+      height: auto;
+      min-height: 40px;
+      margin: 4px 0;
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+      -webkit-touch-callout: none;
+      touch-action: pan-y
+    }
+
+    .ph[data-r] {
+      min-height: 0
+    }
+
+    .ph.sel {
+      touch-action: none
+    }
+
+    .ph.lift {
+      opacity: .3
+    }
+
+    .ph.fl.al {
+      float: left;
+      margin: 4px 16px 8px 0
+    }
+
+    .ph.fl.ar {
+      float: right;
+      margin: 4px 0 8px 16px
+    }
+
+    /* selection frame with corner handles */
+    #sel {
+      position: absolute;
+      display: none;
+      z-index: 6;
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      pointer-events: none
+    }
+
+    .hd {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--surface);
+      pointer-events: auto;
+      touch-action: none
+    }
+
+    .hd::before {
+      content: "";
+      position: absolute;
+      inset: -14px
+    }
+
+    .hd[data-c=nw] {
+      left: -9px;
+      top: -9px;
+      cursor: nwse-resize
+    }
+
+    .hd[data-c=ne] {
+      right: -9px;
+      top: -9px;
+      cursor: nesw-resize
+    }
+
+    .hd[data-c=sw] {
+      left: -9px;
+      bottom: -9px;
+      cursor: nesw-resize
+    }
+
+    .hd[data-c=se] {
+      right: -9px;
+      bottom: -9px;
+      cursor: nwse-resize
+    }
+
+    #sel .pct {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 18, 16, .72);
+      color: #fff;
+      font: 600 12px system-ui, sans-serif;
+      font-style: normal;
+      padding: 2px 9px;
+      border-radius: 99px;
+      opacity: 0;
+      transition: opacity .15s;
+      pointer-events: none
+    }
+
+    #sel.act .pct {
+      opacity: 1
+    }
+
+    .dl {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      height: 32px;
+      min-width: 32px;
+      border: 0;
+      border-radius: 16px;
+      background: rgba(20, 18, 16, .65);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 8px;
+      font: 600 13px system-ui, sans-serif;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: background .2s
+    }
+
+    .dl.arm {
+      background: #d64545
+    }
+
+    .ghost {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 40;
+      pointer-events: none;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, .35);
+      opacity: .82;
+      transform-origin: 0 0;
+      will-change: transform
+    }
+
+    .ghost img {
+      display: block;
+      width: 100%;
+      height: auto
+    }
+
+    .ghost span {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: rgba(20, 18, 16, .78);
+      color: #fff;
+      font: 600 12px system-ui, sans-serif;
+      white-space: nowrap
+    }
+
+    .mark {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 35;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(224, 138, 92, .3);
+      pointer-events: none;
+      display: none;
+      transition: transform .09s ease-out, height .09s ease-out
+    }
+
+    .mark.snap {
+      transition: none
+    }
+
+    #view {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, .88);
+      padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+      cursor: zoom-out
+    }
+
+    #view[hidden] {
+      display: none
+    }
+
+    #view img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px
+    }
+
+    /* Writing pad — buttons, the more-menu, bin footer, toast message and formatting bar */
+    .sp {
+      flex: 1
+    }
+
+    .ibt {
+      width: 34px;
+      height: 34px;
+      flex: none;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: none;
+      color: inherit;
+      display: grid;
+      place-items: center;
+      cursor: pointer
+    }
+
+    .ibt:disabled {
+      opacity: .35;
+      cursor: default
+    }
+
+    .mwrap {
+      position: relative
+    }
+
+    #menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 30;
+      min-width: 240px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+      padding: 6px
+    }
+
+    #menu[hidden] {
+      display: none
+    }
+
+    #menu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: inherit;
+      font: 14px system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    #menu button:hover:not(:disabled) {
+      background: var(--bg)
+    }
+
+    #menu button:disabled {
+      opacity: .4;
+      cursor: default
+    }
+
+    #menu hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 6px 0
+    }
+
+    #menu .danger {
+      color: #d64545
+    }
+
+    .foot {
+      margin: 0 8px 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: none;
+      color: var(--muted);
+      font: 14px system-ui, sans-serif;
+      cursor: pointer;
+      text-align: left
+    }
+
+    .item.bin {
+      cursor: default
+    }
+
+    .acts {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px
+    }
+
+    .acts button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: none;
+      color: inherit;
+      padding: 4px 12px;
+      font: 13px system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      transform: translate(-50%, 16px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      max-width: calc(100vw - 32px);
+      background: #2a2723;
+      color: #fff;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font: 14px system-ui, sans-serif;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+      transition: opacity .2s, transform .2s
+    }
+
+    #toast.on {
+      opacity: 1;
+      transform: translate(-50%, 0);
+      pointer-events: auto
+    }
+
+    #toast button {
+      background: none;
+      border: 0;
+      color: #ffb48f;
+      font: 600 14px system-ui, sans-serif;
+      cursor: pointer;
+      padding: 0
+    }
+
+    .fmt {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      padding: 0 0 10px;
+      overflow-x: auto;
+      flex: none
+    }
+
+    .fmt .ibt {
+      font: 600 14px system-ui, sans-serif
+    }
+
+    .vs {
+      width: 1px;
+      height: 20px;
+      background: var(--line);
+      margin: 0 2px;
+      flex: none
+    }
+
+    .ibt.on {
+      background: var(--accent);
+      color: var(--on);
+      border-color: var(--accent)
+    }
+
+    /* Writing pad — tags on notes, the tag filter in the sidebar, pinned notes */
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 0 0 10px;
+      flex: none
+    }
+
+    #chips {
+      display: contents
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 4px 2px 10px;
+      border-radius: 99px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--accent);
+      font: 600 13px system-ui, sans-serif
+    }
+
+    .chip button {
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font: 16px/1 system-ui, sans-serif;
+      padding: 2px 6px;
+      cursor: pointer;
+      border-radius: 99px
+    }
+
+    .chip button:hover {
+      color: var(--text)
+    }
+
+    #tagin {
+      width: 96px;
+      min-width: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: 13px system-ui, sans-serif;
+      padding: 4px 2px;
+      outline: 0
+    }
+
+    .tagbar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 0 12px 10px;
+      flex: none
+    }
+
+    .tagbar[hidden] {
+      display: none
+    }
+
+    .tag {
+      flex: none;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: none;
+      color: var(--muted);
+      padding: 3px 10px;
+      font: 13px system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    .tag.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on)
+    }
+
+    p.sec {
+      margin: 10px 12px 4px;
+      font: 600 11px system-ui, sans-serif;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted)
+    }
+
+    .item .pin {
+      display: inline-flex;
+      margin-left: 6px;
+      color: var(--accent);
+      vertical-align: -1px;
+      overflow: visible;
+      white-space: normal
+    }
+
+    .item .pin svg {
+      width: 12px;
+      height: 12px
+    }
+
+    .item .tl {
+      color: var(--accent);
+      font-size: 12px
+    }
+
+    /* Writing pad — the "Ask Claude" panel */
+    .ibt[hidden],
+    .vs[hidden] {
+      display: none
+    }
+
+    .aiwrap {
+      position: relative;
+      height: 0;
+      flex: none;
+      z-index: 25
+    }
+
+    #ai {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: min(440px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: min(70vh, 520px);
+      overflow-y: auto;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, .2)
+    }
+
+    #ai[hidden] {
+      display: none
+    }
+
+    .aih {
+      display: flex;
+      align-items: center;
+      justify-content: space-between
+    }
+
+    .aictx {
+      font-size: 13px;
+      color: var(--muted)
+    }
+
+    .aiact {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px
+    }
+
+    .aiact button {
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: none;
+      color: inherit;
+      padding: 6px 12px;
+      font: 13px system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    .aiact button:hover:not(:disabled) {
+      background: var(--bg)
+    }
+
+    .aiact button:disabled {
+      opacity: .4;
+      cursor: default
+    }
+
+    .aiask {
+      display: flex;
+      gap: 6px
+    }
+
+    #aiQ {
+      flex: 1;
+      min-width: 0;
+      font: 16px system-ui, sans-serif;
+      color: inherit;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      outline: 0
+    }
+
+    #aiRes {
+      border-top: 1px solid var(--line);
+      padding-top: 10px
+    }
+
+    #aiRes[hidden] {
+      display: none
+    }
+
+    #aiTxt {
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+      font: 16px/1.55 Georgia, "Iowan Old Style", serif;
+      user-select: text;
+      -webkit-user-select: text
+    }
+
+    #aiTxt.wait {
+      color: var(--muted);
+      font-style: italic
+    }
+
+    .aibtns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px
+    }
+
+    .btn.pri {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on)
+    }
+
+    #ai.busy .aiact button,
+    #ai.busy #aiGo {
+      opacity: .5;
+      pointer-events: none
+    }
+
+    /* Writing pad — photo captions, the small photo toolbar, and the crop editor */
+    .ph.hascap {
+      margin-bottom: 2px
+    }
+
+    .cap {
+      position: relative;
+      z-index: 2;
+      display: block;
+      margin: 0 0 8px;
+      font: italic 14px/1.4 Georgia, "Iowan Old Style", serif;
+      color: var(--muted);
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: break-word;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none
+    }
+
+    .cap.fl.al {
+      float: left;
+      clear: left;
+      margin: 0 16px 8px 0
+    }
+
+    .cap.fl.ar {
+      float: right;
+      clear: right;
+      margin: 0 0 8px 16px
+    }
+
+    .pp {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      z-index: 7;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+      pointer-events: auto;
+      white-space: nowrap
+    }
+
+    .pb {
+      width: 34px;
+      height: 34px;
+      flex: none;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background .15s, transform .12s
+    }
+
+    .pb:hover {
+      background: var(--bg)
+    }
+
+    .pb:active {
+      transform: scale(.88)
+    }
+
+    .pp [hidden] {
+      display: none
+    }
+
+    .capin {
+      width: min(240px, 58vw);
+      border: 0;
+      background: none;
+      color: inherit;
+      font: 16px system-ui, sans-serif;
+      outline: 0;
+      padding: 0 8px
+    }
+
+    #crop {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      display: flex;
+      flex-direction: column;
+      background: #111;
+      color: #fff;
+      padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px)
+    }
+
+    #crop[hidden] {
+      display: none
+    }
+
+    .crbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      flex: none
+    }
+
+    .crbar .btn {
+      color: #fff;
+      border-color: #444
+    }
+
+    .crbar .btn.pri {
+      color: var(--on)
+    }
+
+    .crratios {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto
+    }
+
+    .crratios button {
+      flex: none;
+      border: 1px solid #444;
+      border-radius: 99px;
+      background: none;
+      color: #ddd;
+      padding: 5px 12px;
+      font: 13px system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    .crratios button.on {
+      background: #fff;
+      border-color: #fff;
+      color: #111
+    }
+
+    .crstage {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      padding: 8px 12px 16px
+    }
+
+    #crCv {
+      display: block;
+      touch-action: none;
+      background: #000
+    }
+
+    /* Writing pad — small-screen (phone) layout */
+    @media (max-width:719px) {
+      .side {
+        width: 100%;
+        border: 0
+      }
+
+      .main {
+        display: none;
+        padding: 0 16px
+      }
+
+      .editing .side {
+        display: none
+      }
+
+      .editing .main {
+        display: flex
+      }
+
+      #back {
+        display: inline-block
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app" id="app">
+    <aside class="side">
+      <div class="top">
+        <input id="q" type="search" placeholder="Search notes" aria-label="Search notes">
+        <button class="new" id="new">New</button>
+      </div>
+      <div id="tagbar" class="tagbar" hidden></div>
+      <div id="list"></div>
+      <button class="foot" id="binBtn">Recently deleted</button>
+    </aside>
+    <main class="main">
+      <div class="bar">
+        <button class="btn" id="back">← Notes</button>
+        <span class="sp"></span>
+        <button class="ibt" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"
+            width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M9 14L4 9l5-5" />
+            <path d="M4 9h10a6 6 0 010 12h-3" />
+          </svg></button>
+        <button class="ibt" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24"
+            width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M15 14l5-5-5-5" />
+            <path d="M20 9H10a6 6 0 000 12h3" />
+          </svg></button>
+        <label class="btn" for="pic">Photo</label>
+        <input type="file" id="pic" accept="image/*" multiple hidden>
+        <div class="mwrap">
+          <button class="ibt" id="more" aria-label="More options" title="More"><svg viewBox="0 0 24 24" width="18"
+              height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <circle cx="5" cy="12" r="1.4" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+              <circle cx="19" cy="12" r="1.4" fill="currentColor" />
+            </svg></button>
+          <div id="menu" hidden>
+            <button data-a="pin">Pin note</button>
+            <hr>
+            <button data-a="html">Export this note (web page)</button>
+            <button data-a="md">Export this note (text)</button>
+            <hr>
+            <button data-a="backup">Back up all notes</button>
+            <button data-a="restore">Restore from backup…</button>
+            <hr>
+            <button data-a="bin" class="danger">Move note to Recently deleted</button>
+          </div>
+        </div>
+      </div>
+      <input id="title" placeholder="Title" aria-label="Title">
+      <div id="stat"></div>
+      <div class="tags" id="tags">
+        <span id="chips"></span>
+        <input id="tagin" placeholder="+ tag" list="taglist" aria-label="Add a tag" autocomplete="off"
+          autocapitalize="off" spellcheck="false">
+        <datalist id="taglist"></datalist>
+      </div>
+      <div class="fmt" id="fmt" role="toolbar" aria-label="Formatting">
+        <button class="ibt" data-f="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+        <button class="ibt" data-f="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+        <button class="ibt" data-f="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>
+        <i class="vs"></i>
+        <button class="ibt" data-b="h1" title="Big heading" aria-label="Big heading">H1</button>
+        <button class="ibt" data-b="h2" title="Small heading" aria-label="Small heading">H2</button>
+        <i class="vs"></i>
+        <button class="ibt" data-b="ul" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 24 24"
+            width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M9 6h11M9 12h11M9 18h11" />
+            <circle cx="4.5" cy="6" r="1.2" fill="currentColor" />
+            <circle cx="4.5" cy="12" r="1.2" fill="currentColor" />
+            <circle cx="4.5" cy="18" r="1.2" fill="currentColor" />
+          </svg></button>
+        <button class="ibt" data-b="ol" title="Numbered list" aria-label="Numbered list">1.</button>
+        <button class="ibt" data-b="todo" title="Checklist" aria-label="Checklist"><svg viewBox="0 0 24 24" width="18"
+            height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="3" />
+            <path d="M8 12l3 3 5-6" />
+          </svg></button>
+        <i class="vs" id="aiSep" hidden></i>
+        <button class="ibt" id="aiBtn" title="Ask Claude" aria-label="Ask Claude" hidden><svg viewBox="0 0 24 24"
+            width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+            <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+          </svg></button>
+      </div>
+      <div class="aiwrap">
+        <div id="ai" hidden role="dialog" aria-label="Ask Claude">
+          <div class="aih"><strong>Ask Claude</strong><button class="ibt" id="aiClose" aria-label="Close">×</button>
+          </div>
+          <div class="aictx" id="aiCtx"></div>
+          <div class="aiact">
+            <button data-t="fix" data-need>Fix spelling &amp; grammar</button>
+            <button data-t="improve" data-need>Improve writing</button>
+            <button data-t="shorter" data-need>Make shorter</button>
+            <button data-t="summary">Summarize note</button>
+            <button data-t="title">Suggest a title</button>
+          </div>
+          <div class="aiask"><input id="aiQ" placeholder="Or ask for something else…"
+              aria-label="Ask Claude anything about this text" autocomplete="off"><button class="btn"
+              id="aiGo">Ask</button></div>
+          <div id="aiRes" hidden>
+            <div id="aiTxt"></div>
+            <div class="aibtns" id="aiBtns"></div>
+          </div>
+        </div>
+      </div>
+      <div id="doc">
+        <div id="ed" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note">
+        </div>
+        <div id="sel"><i class="hd" data-c="nw"></i><i class="hd" data-c="ne"></i><i class="hd" data-c="sw"></i><i
+            class="hd" data-c="se"></i><em class="pct"></em><button class="dl" aria-label="Remove photo"></button>
+          <div class="pp" id="pp"><button class="pb" data-pa="cap" title="Caption" aria-label="Caption"><svg
+                viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7h16M4 12h16M4 17h9" />
+              </svg></button><button class="pb" data-pa="l" title="Rotate left" aria-label="Rotate left"><svg
+                viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg></button><button class="pb" data-pa="r" title="Rotate right" aria-label="Rotate right"><svg
+                viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+                <path d="M21 3v5h-5" />
+              </svg></button><button class="pb" data-pa="crop" title="Crop" aria-label="Crop"><svg viewBox="0 0 24 24"
+                width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+                <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+              </svg></button><input id="capIn" class="capin" placeholder="Add a caption…" maxlength="140"
+              aria-label="Photo caption" autocomplete="off" hidden><button class="pb" data-pa="ok" title="Save caption"
+              aria-label="Save caption" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12l5 5 9-10" />
+              </svg></button></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="toast"><span></span><button hidden></button></div>
+  <input type="file" id="rst" accept=".json,application/json" hidden>
+  <div id="view" hidden><img alt="Photo"></div>
+  <div id="crop" hidden role="dialog" aria-label="Crop photo">
+    <div class="crbar">
+      <button class="btn" id="crCancel">Cancel</button>
+      <div class="crratios" id="crRatios"><button data-r="0" class="on">Free</button><button
+          data-r="1">1:1</button><button data-r="1.3333">4:3</button><button data-r="0.75">3:4</button><button
+          data-r="1.7778">16:9</button></div>
+      <button class="btn pri" id="crApply">Apply</button>
+    </div>
+    <div class="crstage" id="crStage"><canvas id="crCv"></canvas></div>
+  </div>
+  <script>
+    /* Writing pad — Shared state, constants and references to page elements. Loaded first. */
+
+    var KEY = "writing-pad-v1", notes = [], cur = null, q = "", armed = false, timer = null, db = null, mem = {}, H = {}, binMode = false, loadedOk = false, DL = null, tt = 0, tact = null, tagFilter = null, editBusy = false, CR = null,
+      selIm = null, lastR = null, G = null, D = null, lastTap = 0, lastTapIm = null, wt = 0, sure = false, st = 0, et = 0, pq = 0, vt = 0;
+    var BLK = /^(DIV|P|LI|UL|OL|H[1-6]|BLOCKQUOTE|PRE|SECTION|ARTICLE|TABLE|TR)$/;
+    var $ = function (s) { return document.querySelector(s) };
+    var app = $("#app"), list = $("#list"), title = $("#title"), doc = $("#doc"), ed = $("#ed"), sel = $("#sel"), stat = $("#stat"),
+      fbar = $("#fmt"), ub = $("#undo"), rb = $("#redo"), more = $("#more"), menu = $("#menu"), toastEl = $("#toast"), binBtn = $("#binBtn"), rst = $("#rst"), view = $("#view"), pic = $("#pic"), pct = $("#sel .pct"), dl = $("#sel .dl"),
+      tagbar = $("#tagbar"), chips = $("#chips"), tagin = $("#tagin"), taglist = $("#taglist"),
+      aiBtn = $("#aiBtn"), aiSep = $("#aiSep"), aiPanel = $("#ai"), aiCtx = $("#aiCtx"), aiQ = $("#aiQ"), aiRes = $("#aiRes"), aiTxt = $("#aiTxt"), aiBtns = $("#aiBtns"),
+      ppill = $("#pp"), capIn = $("#capIn"), cropEl = $("#crop"), crCv = $("#crCv"), crStage = $("#crStage"), crRatios = $("#crRatios"), crApply = $("#crApply"), crCancel = $("#crCancel");
+
+    var TRASH = '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>';
+
+    var PIN = '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>';
+
+    var REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), EASE = "cubic-bezier(.2,.8,.2,1)";
+
+    /* Writing pad — Small helpers used everywhere (word count, dates, escaping, icons…). */
+
+    function wc(t) { var m = (t || "").trim().match(/\S+/g); return m ? m.length : 0 }
+    function fmtDate(ts) {
+      var d = new Date(ts), n = new Date();
+      return d.toDateString() === n.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { month: "short", day: "numeric" })
+    }
+    function noteById(id) { for (var i = 0; i < notes.length; i++)if (notes[i].id === id) return notes[i]; return null }
+    function clamp(v, a, z) { return Math.max(a, Math.min(z, v)) }
+    function blockOf(n) { while (n && n.parentNode !== ed) n = n.parentNode; return n }
+
+    function svg(p) { return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>' }
+
+    function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") }
+    function slug(t) { return (t || "").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "note" }
+    function day() { return new Date().toISOString().slice(0, 10) }
+
+    /* Writing pad — Saving notes in the browser and keeping photos in IndexedDB; shrinking photos. */
+
+    function load() {
+      try { var r = localStorage.getItem(KEY); notes = r ? JSON.parse(r) : []; loadedOk = true } catch (e) { notes = [] }
+      if (!Array.isArray(notes)) { notes = []; loadedOk = false }
+      var keep = notes.filter(function (n) { return !(n.x && Date.now() - n.x > 30 * 864e5) });   /* the bin empties itself after 30 days */
+      if (keep.length !== notes.length) { notes = keep; save() }
+    }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(notes)) } catch (e) { } }
+
+    /* ---------- photo storage ---------- */
+    function idb(cb) {
+      if (db) return cb(db);
+      try {
+        var r = indexedDB.open("writing-pad", 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore("p") };
+        r.onsuccess = function () { db = r.result; cb(db) };
+        r.onerror = function () { cb(null) };
+      } catch (e) { cb(null) }
+    }
+    function putPhoto(id, data, nomem) { if (!nomem) mem[id] = data; idb(function (d) { if (!d) return; try { d.transaction("p", "readwrite").objectStore("p").put(data, id) } catch (e) { } }) }
+    function getPhoto(id, cb) {
+      if (mem[id]) return cb(mem[id]);
+      idb(function (d) { if (!d) return cb(null); try { var r = d.transaction("p").objectStore("p").get(id); r.onsuccess = function () { if (r.result) mem[id] = r.result; cb(r.result || null) }; r.onerror = function () { cb(null) } } catch (e) { cb(null) } })
+    }
+    function getFull(id, cb) { idb(function (d) { if (!d) return cb(null); try { var r = d.transaction("p").objectStore("p").get(id + ":f"); r.onsuccess = function () { cb(r.result || null) }; r.onerror = function () { cb(null) } } catch (e) { cb(null) } }) }
+    function photoIds(n) {
+      var o = {}; (n.p || []).forEach(function (i) { o[i] = 1 });
+      (n.d || []).forEach(function (l) { l.forEach(function (it) { if (it && it.id) o[it.id] = 1 }) });
+      (n.k || []).forEach(function (b) { if (b && b.id) o[b.id] = 1 });
+      return Object.keys(o);
+    }
+    /* once per visit: drop stored photos that no note uses any more */
+    function cleanupPhotos() {
+      if (!loadedOk || !notes.length) return;
+      idb(function (d) {
+        if (!d) return; try {
+          var os = d.transaction("p", "readwrite").objectStore("p"), rq = os.getAllKeys(), used = {};
+          notes.forEach(function (n) { photoIds(n).forEach(function (id) { used[id] = 1; used[id + ":f"] = 1 }) });
+          rq.onsuccess = function () { rq.result.forEach(function (k) { if (!used[k]) os.delete(k) }) };
+        } catch (e) { }
+      });
+    }
+    /* draws (part of) a picture, optionally turned, and makes the two stored copies:
+       a lighter one for the note and a bigger one for full screen.  rot: 0, 90 (clockwise), 180, 270 */
+    function encodeImage(img, o) {
+      o = o || {};
+      var sx = o.sx || 0, sy = o.sy || 0, sw = o.sw || img.width, sh = o.sh || img.height, rot = o.rot || 0;
+      var turned = rot === 90 || rot === 270, W = turned ? sh : sw, H = turned ? sw : sh;
+      function enc(max, q) {
+        var k = Math.min(1, max / Math.max(W, H)), c = document.createElement("canvas"), x;
+        c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+        x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+        x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 180);
+        var dw = turned ? c.height : c.width, dh = turned ? c.width : c.height;
+        x.drawImage(img, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+        return c.toDataURL("image/jpeg", q);
+      }
+      return { t: enc(1000, .78), f: enc(2200, .85), r: +(H / W).toFixed(3) };
+    }
+    function shrink(file, cb) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () { cb(encodeImage(img)) };
+        img.onerror = function () { cb(null) };
+        img.src = fr.result;
+      };
+      fr.onerror = function () { cb(null) };
+      fr.readAsDataURL(file);
+    }
+
+    /* Writing pad — The note format, and turning the page into saved data (and back). */
+
+    /* ---------- the document model ----------
+       n.d = list of paragraphs; a paragraph is a list of text strings and photos {id,w,a,f}
+       (w = width in %, f = text wraps around it, a = which side)                          */
+    function norm(n) {
+      if (Array.isArray(n.d)) return;
+      var lines = [], cur = [];
+      function text(s) { s.split("\n").forEach(function (t, i) { if (i) { lines.push(cur); cur = [] } if (t) cur.push(t) }) }
+      if (Array.isArray(n.k) && n.k.length) {
+        n.k.forEach(function (b) {
+          if (b.x === "t") text(b.v || "");
+          else { var w = b.w || (b.s === "s" ? 36 : b.s === "m" ? 62 : 100), a = b.a || "l"; cur.push({ id: b.id, w: w, a: a, f: (w < 99 && a !== "c") ? 1 : 0 }) }
+        });
+      } else {
+        (n.p || []).forEach(function (id) { cur.push({ id: id, w: 100, a: "l", f: 0 }) });
+        if (cur.length) { lines.push(cur); cur = [] }
+        text(n.b || "");
+      }
+      lines.push(cur); n.d = lines; delete n.k;
+      if (typeof n.b !== "string") n.b = ""; if (!Array.isArray(n.p)) n.p = [];
+    }
+    function ser() {
+      var lines = [], cur = [];
+      function brk() { lines.push(cur); cur = [] }
+      function run(t, m) {
+        var last = cur[cur.length - 1];
+        if (!(m.b || m.i || m.u)) { if (typeof last === "string") cur[cur.length - 1] += t; else cur.push(t); return }
+        if (last && typeof last === "object" && last.t !== undefined && !!last.b === !!m.b && !!last.i === !!m.i && !!last.u === !!m.u) { last.t += t; return }
+        var o = { t: t }; if (m.b) o.b = 1; if (m.i) o.i = 1; if (m.u) o.u = 1; cur.push(o);
+      }
+      function text(t, m) { t.split(/\r?\n/).forEach(function (x, i) { if (i) brk(); if (x) run(x, m) }) }
+      function marks(c, m) {
+        var n = c.nodeName, st = c.style || {}, fw = st.fontWeight, td = st.textDecoration || st.textDecorationLine || "";
+        return { b: m.b || n === "B" || n === "STRONG" || fw === "bold" || +fw >= 600, i: m.i || n === "I" || n === "EM" || st.fontStyle === "italic", u: m.u || n === "U" || td.indexOf("underline") > -1 };
+      }
+      (function walk(nd, m) {
+        nd.childNodes.forEach(function (c) {
+          if (c.nodeType === 3) text(c.nodeValue.replace(/\u200b/g, ""), m);
+          else if (c.nodeName === "IMG") { if (c.dataset.id) { var o = { id: c.dataset.id, w: Math.round((+c.dataset.w || 100) * 10) / 10, a: c.dataset.a || "l", f: c.classList.contains("fl") ? 1 : 0 }; if (c.dataset.r) o.r = +c.dataset.r; cur.push(o) } }
+          else if (c.nodeName === "BR") { if (!(nd !== ed && !c.nextSibling)) brk() }
+          else if (c.nodeType === 1 && c.classList.contains("cap")) { var lp = cur[cur.length - 1]; if (lp && lp.id) lp.cap = c.textContent; else text(c.textContent, m) }
+          else if (c.nodeType === 1) {
+            if (BLK.test(c.nodeName)) {
+              if (cur.length) brk();
+              if (nd === ed && c.dataset && c.dataset.p) { var mk = { p: c.dataset.p }; if (c.dataset.c) mk.c = 1; cur.push(mk) }
+              walk(c, m); brk();
+            } else walk(c, marks(c, m));
+          }
+        });
+      })(ed, { b: 0, i: 0, u: 0 });
+      if (cur.length || !lines.length) lines.push(cur);
+      return lines;
+    }
+    function derive(n) {
+      var t = [], ps = [];
+      n.d.forEach(function (l) { var x = ""; l.forEach(function (it) { if (typeof it === "string") x += it; else if (it.id) { ps.push(it.id); if (it.cap) x += (x ? " " : "") + it.cap } else if (it.t) x += it.t }); t.push(x) });
+      n.b = t.join("\n"); n.p = ps;
+    }
+    function sync(n) { n.d = ser(); derive(n) }
+
+    /* Writing pad — A photo in the note: creating it, sizing it, wrapping text, adding and removing. */
+
+    function mkImg(it) {
+      var im = document.createElement("img");
+      im.dataset.id = it.id; im.dataset.w = it.w; im.dataset.a = it.a || "l"; im.alt = "Photo"; im.draggable = false; im.decoding = "async";
+      if (it.r) { im.dataset.r = it.r; im.style.aspectRatio = "1 / " + it.r }   /* reserves the space so nothing jumps while photos load */
+      im.className = "ph";
+      im.style.width = it.w + "%"; layout(im);
+      im.onload = function () {
+        if (!im.dataset.r && im.naturalWidth) { im.dataset.r = +(im.naturalHeight / im.naturalWidth).toFixed(3); im.style.aspectRatio = "1 / " + im.dataset.r }
+        place();
+      };
+      getPhoto(it.id, function (d) { if (d) im.src = d });
+      im.oncontextmenu = function (e) { e.preventDefault() };
+      im.addEventListener("touchmove", function (e) { if (G && (G.mode === "drag" || G.mode === "pinch")) e.preventDefault() }, { passive: false });
+      im.addEventListener("wheel", function (e) {   /* trackpad pinch / ctrl+scroll */
+        if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
+        liveScale(im, (im._k || 1) * Math.exp(-e.deltaY * .01));
+        clearTimeout(wt); wt = setTimeout(function () { commitScale(im) }, 200);
+      }, { passive: false });
+      var sk = 1;   /* Safari desktop pinch */
+      im.addEventListener("gesturestart", function (e) { e.preventDefault(); sk = im._k || 1 });
+      im.addEventListener("gesturechange", function (e) { e.preventDefault(); if (!G || G.mode !== "pinch") liveScale(im, sk * e.scale) });
+      im.addEventListener("gestureend", function () { if (!G || G.mode !== "pinch") commitScale(im) });
+      return im;
+    }
+
+
+    /* runs a change to the page, then slides every paragraph from its old spot to its new one (text "making room") */
+    function flip(change) {
+      var kids = [].slice.call(ed.children), on = kids.length < 400 && !REDUCED && ed.animate, first = on ? kids.map(function (k) { return k.getBoundingClientRect().top }) : null;
+      change();
+      if (!on) return;
+      var moved = [];
+      kids.forEach(function (k, i) { if (!k.isConnected) return; var dy = first[i] - k.getBoundingClientRect().top; if (Math.abs(dy) > 1) moved.push([k, dy]) });
+      moved.forEach(function (m) { m[0].animate([{ transform: "translateY(" + m[1] + "px)" }, { transform: "none" }], { duration: 240, easing: EASE }) });
+    }
+    function setW(im, w, fin) {
+      w = clamp(w, 12, 100); if (fin && w > 96) w = 100;
+      im.dataset.w = w; im.style.width = w + "%";
+      layout(im);
+      if (im === selIm) place();
+    }
+    /* a photo narrower than the page always sits at one side so the text can flow next to it;
+       a full-width photo stands on its own line */
+    function layout(im) {
+      im.classList.remove("fl", "al", "ar");
+      if (+im.dataset.w < 99) im.classList.add("fl", im.dataset.a === "r" ? "ar" : "al");
+      var c = typeof capOf === "function" ? capOf(im) : null;   /* the caption follows its photo's side and width */
+      if (c) { c.className = "cap" + (im.classList.contains("fl") ? " fl " + (im.dataset.a === "r" ? "ar" : "al") : ""); c.style.width = im.dataset.w + "%" }
+    }
+    function setFloat(im, side) { if (side) im.dataset.a = side; layout(im) }
+    /* while pinching / resizing the photo is only scaled visually (no re-layout, so it stays smooth);
+       the text re-flows once, when you let go */
+    function liveScale(im, k) {
+      var w0 = +im.dataset.w; k = clamp(k, 12 / w0, 100 / w0); im._k = k;
+      im.style.willChange = "transform";
+      im.style.transformOrigin = im.classList.contains("ar") ? "100% 0" : "0 0";
+      im.style.transform = "scale(" + k + ")";
+      if (im === selIm) { pct.textContent = Math.round(w0 * k) + "%"; placeSoon() }
+    }
+    function commitScale(im) {
+      var k = im._k; if (!k) return; im._k = 0;
+      var w = clamp(+im.dataset.w * k, 12, 100);
+      flip(function () { im.style.transform = ""; im.style.transformOrigin = ""; im.style.willChange = ""; setW(im, w, true) });
+      commit();
+    }
+    function choose(im) {
+      if (selIm && selIm !== im) selIm.classList.remove("sel");
+      endCaption();
+      selIm = im || null; sure = false; dl.classList.remove("arm"); dl.textContent = "";
+      if (selIm) { selIm.classList.add("sel"); if (document.activeElement === ed) ed.blur(); dl.innerHTML = svg(TRASH) }
+      place();
+    }
+    function place() {
+      if (!selIm || !ed.contains(selIm)) { sel.style.display = "none"; return }
+      var r = selIm.getBoundingClientRect(), dr = doc.getBoundingClientRect();
+      if (!r.width) { sel.style.display = "none"; return }
+      sel.style.cssText = "display:block;left:" + (r.left - dr.left + doc.scrollLeft) + "px;top:" + (r.top - dr.top + doc.scrollTop) + "px;width:" + r.width + "px;height:" + r.height + "px";
+      pct.textContent = Math.round((+selIm.dataset.w) * (selIm._k || 1)) + "%";
+      var pw = ppill.offsetWidth || 160, fl = r.left - dr.left + doc.scrollLeft;   /* keep the small toolbar inside the page */
+      ppill.style.left = clamp((r.width - pw) / 2, -fl, doc.clientWidth - fl - pw) + "px";
+    }
+    function placeSoon() { if (!pq) pq = requestAnimationFrame(function () { pq = 0; place() }) }
+    function openView(im) {
+      var v = view.querySelector("img"), tok = ++vt; if (!im.src) return;
+      v.src = im.src; view.hidden = false;
+      getFull(im.dataset.id, function (d) { if (d && vt === tok && !view.hidden) v.src = d });   /* swap in the full-quality copy */
+    }
+    function removePhoto(im) {
+      var op = im.parentNode;
+      flip(function () {
+        var cp = capOf(im); if (cp) cp.remove();
+        im.remove();
+        if (op && op !== ed && !op.childNodes.length) op.remove();
+        if (!ed.childNodes.length) { var d = document.createElement("div"); d.append(document.createElement("br")); ed.append(d) }
+        ed.normalize();
+      });
+      selIm = null; place(); commit();
+    }
+    function insertPhotos(items) {
+      var n = noteById(cur); if (!n || !items.length) return;
+      var r = lastR && ed.contains(lastR.startContainer) ? lastR.cloneRange() : null;
+      if (r) r.collapse(false);
+      else { r = document.createRange(); var l = ed.lastChild || ed; r.selectNodeContents(l); r.collapse(false) }
+      var im = null;
+      flip(function () {
+        var b = blockOf(r.startContainer);
+        if (b && b.childNodes.length === 1 && b.firstChild.nodeName === "BR") { b.textContent = ""; r.selectNodeContents(b); r.collapse(true) }
+        items.forEach(function (d) {
+          var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          putPhoto(id, d.t); putPhoto(id + ":f", d.f, true);
+          im = mkImg({ id: id, w: 50, a: "l", f: 1, r: d.r });
+          r.insertNode(im); r.setStartAfter(im); r.collapse(true);
+        });
+        ed.normalize();
+      });
+      if (ed.animate && !REDUCED) im.animate([{ opacity: 0, transform: "scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: EASE });
+      commit(); choose(im); im.scrollIntoView({ block: "nearest" });
+    }
+
+    /* Writing pad — Drawing a note on the page and drawing the list of notes. */
+
+    function runNode(it) {
+      var nd = document.createTextNode(it.t);
+      if (it.u) { var u = document.createElement("u"); u.append(nd); nd = u }
+      if (it.i) { var i = document.createElement("i"); i.append(nd); nd = i }
+      if (it.b) { var b = document.createElement("b"); b.append(nd); nd = b }
+      return nd;
+    }
+    function renderDoc() {
+      ed.textContent = ""; lastR = null; choose(null);
+      var n = noteById(cur); if (!n) return;
+      n.d.forEach(function (l) {
+        var d = document.createElement("div"), has = false;
+        l.forEach(function (it) {
+          if (typeof it === "string") { d.append(document.createTextNode(it)); has = true }
+          else if (it.p) { d.dataset.p = it.p; if (it.c) d.dataset.c = "1" }
+          else if (it.id) { var im = mkImg(it); d.append(im); if (it.cap) setCaption(im, it.cap); has = true }
+          else if (it.t !== undefined) { d.append(runNode(it)); has = true }
+        });
+        if (!has) d.append(document.createElement("br"));
+        ed.append(d);
+      });
+      ed.classList.toggle("empty", !n.b && !n.p.length);
+    }
+
+    function renderList() {
+      list.textContent = "";
+      renderTagbar();
+      var f = notes.filter(function (n) {
+        if (binMode ? !n.x : n.x) return false;
+        if (!binMode && tagFilter && (n.tags || []).indexOf(tagFilter) < 0) return false;
+        var tg = (n.tags || []).map(function (t) { return "#" + t }).join(" ");
+        return ((n.t || "") + " " + (n.b || "") + " " + tg).toLowerCase().indexOf(q) > -1;
+      }).sort(function (a, b) { return binMode ? b.x - a.x : (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.u - a.u });
+      var nb = notes.filter(function (n) { return n.x }).length;
+      binBtn.textContent = binMode ? "← Back to notes" : "Recently deleted" + (nb ? " (" + nb + ")" : "");
+      if (binMode) { var h0 = document.createElement("p"); h0.className = "empty"; h0.textContent = "Notes here are removed for good after 30 days."; list.append(h0) }
+      if (!f.length) {
+        var p = document.createElement("p"); p.className = "empty";
+        p.textContent = binMode ? "Nothing here." : (live().length ? "Nothing matches." : "No notes yet."); list.append(p); return
+      }
+      var sections = !binMode && !q && !tagFilter && f.some(function (n) { return n.pin }), lastSec = null;
+      f.forEach(function (n) {
+        if (sections) {
+          var sec = n.pin ? "Pinned" : "Notes";
+          if (sec !== lastSec) { var sh = document.createElement("p"); sh.className = "sec"; sh.textContent = sec; list.append(sh); lastSec = sec }
+        }
+        var b = document.createElement(binMode ? "div" : "button"); b.className = "item" + (binMode ? " bin" : "") + (n.id === cur && !binMode ? " on" : "");
+        var h = document.createElement("strong"); h.textContent = n.t || "Untitled";
+        var s = document.createElement("span"), np = n.p ? n.p.length : 0;
+        s.textContent = fmtDate(binMode ? n.x : n.u) + " · " + ((n.b || "").replace(/\s+/g, " ").slice(0, 60) || (np ? np + " photo" + (np > 1 ? "s" : "") : "Empty"));
+        if (n.pin && !binMode) { var pi = document.createElement("span"); pi.className = "pin"; pi.innerHTML = svg(PIN); h.append(pi) }
+        b.append(h, s);
+        if (n.tags && n.tags.length) { var tl = document.createElement("span"); tl.className = "tl"; tl.textContent = n.tags.map(function (t) { return "#" + t }).join(" "); b.append(tl) }
+        if (binMode) {
+          var a = document.createElement("div"), r = document.createElement("button"), k = document.createElement("button"), sure = false;
+          a.className = "acts"; r.textContent = "Restore"; k.textContent = "Delete forever";
+          r.onclick = function () { delete n.x; save(); renderList(); toast("Note restored") };
+          k.onclick = function () {
+            if (!sure) { sure = true; k.textContent = "Sure?"; setTimeout(function () { sure = false; k.textContent = "Delete forever" }, 3000); return }
+            notes = notes.filter(function (x) { return x !== n }); save(); renderList();
+          };
+          a.append(r, k); b.append(a);
+        } else b.onclick = function () { select(n.id, true) };
+        list.append(b);
+      });
+    }
+    function upd() { var n = noteById(cur); stat.textContent = wc(n ? n.b : "") + " words · saved" }
+
+    /* Writing pad — Opening, creating, deleting (bin) and saving notes. */
+
+    function live() { return notes.filter(function (n) { return !n.x }).sort(function (a, b) { return b.u - a.u }) }
+
+    function select(id, go) {
+      flush(); cur = id; var n = noteById(id); if (n) norm(n);
+      if (n && !H[id]) H[id] = { u: [], r: [], cur: stateOf(n), k: "", t: 0 };
+      title.value = n ? n.t : "";
+      if (go) app.classList.add("editing");
+      menu.hidden = true; upd(); renderDoc(); doc.scrollTop = 0; renderList(); tools(); renderTags();
+    }
+    function add() {
+      flush(); var n = { id: Date.now().toString(36), t: "", b: "", p: [], d: [[]], u: Date.now() };
+      if (tagFilter) n.tags = [tagFilter];   /* a new note starts with the tag you are looking at */
+      notes.unshift(n); save(); select(n.id, true); title.focus();
+    }
+    function back() {
+      flush(); var n = noteById(cur);
+      if (n && !n.t && !n.b && !(n.p && n.p.length)) { notes = notes.filter(function (x) { return x !== n }); save(); cur = null }
+      app.classList.remove("editing");
+      var l = live();
+      if (!l.length) { add(); app.classList.remove("editing"); return }
+      var c = noteById(cur); select(c && !c.x ? cur : l[0].id, false);
+    }
+    function toBin() {
+      flush(); var n = noteById(cur); if (!n) return;
+      n.x = Date.now(); save();
+      app.classList.remove("editing");
+      var l = live();
+      if (l.length) select(l[0].id, false); else { add(); app.classList.remove("editing") }
+      renderList();
+      toast("Moved to Recently deleted", "Undo", function () { var m = noteById(n.id); if (m) { delete m.x; save(); select(m.id, false) } });
+    }
+    function commit(kind) {
+      var n = noteById(cur); if (!n) return;
+      n.t = title.value; sync(n); n.u = Date.now(); save(); upd(); renderList();
+      ed.classList.toggle("empty", !n.b && !n.p.length); place();
+      record(n, kind);
+    }
+    /* typing: just update the placeholder now, do the heavy saving a moment after you pause */
+    function edit() {
+      ed.classList.toggle("empty", !ed.textContent && !ed.querySelector("img"));
+      clearTimeout(et); et = setTimeout(function () { et = 0; commit("type") }, 300);
+    }
+    function flush() { if (et) { clearTimeout(et); et = 0; commit("type") } }
+
+    /* Writing pad — Undo and redo. */
+
+    /* ---------- undo / redo (text and photos together) ---------- */
+    function stateOf(n) { return JSON.stringify({ t: n.t || "", d: n.d, g: n.tags || [] }) }
+    function record(n, kind) {
+      var h = H[n.id]; if (!h) return;
+      var st = stateOf(n); if (st === h.cur) return;
+      kind = kind || "op"; var now = Date.now();
+      if (!(kind === "type" && h.k === "type" && now - h.t < 2000)) { h.u.push(h.cur); if (h.u.length > 100) h.u.shift() }   /* quick typing counts as one step */
+      h.r = []; h.cur = st; h.k = kind; h.t = now; tools();
+    }
+    function tools() { var h = H[cur]; ub.disabled = !(h && h.u.length); rb.disabled = !(h && h.r.length) }
+    function applyState(n, st) {
+      var o = JSON.parse(st); n.t = o.t; n.d = o.d; if (o.g && o.g.length) n.tags = o.g; else delete n.tags; derive(n); n.u = Date.now(); save();
+      title.value = n.t; choose(null); renderDoc(); renderTags(); upd(); renderList(); tools();
+    }
+    function undo() {
+      flush(); var n = noteById(cur), h = H[cur]; if (!n || !h || !h.u.length) return;
+      h.r.push(h.cur); h.cur = h.u.pop(); h.k = ""; applyState(n, h.cur);
+    }
+    function redo() {
+      flush(); var n = noteById(cur), h = H[cur]; if (!n || !h || !h.r.length) return;
+      h.u.push(h.cur); h.cur = h.r.pop(); h.k = ""; applyState(n, h.cur);
+    }
+
+    /* Writing pad — Tags on notes, the tag filter in the sidebar, and pinning notes. */
+
+    /* "#Uni Work" -> "uni-work": lower case, no spaces, letters/digits/-/_ only, 24 characters at most */
+    function normTag(s) {
+      return String(s || "").trim().replace(/^#+/, "").toLowerCase().replace(/\s+/g, "-")
+        .replace(/[^\p{L}\p{N}_-]/gu, "").replace(/^-+|-+$/g, "").slice(0, 24);
+    }
+    /* every tag in use (not counting notes in the bin) with how many notes have it */
+    function allTags() {
+      var c = {};
+      notes.forEach(function (n) { if (n.x) return; (n.tags || []).forEach(function (t) { c[t] = (c[t] || 0) + 1 }) });
+      return c;
+    }
+
+    /* the tags of the open note, under its title */
+    function renderTags() {
+      var n = noteById(cur), mine = (n && n.tags) || [];
+      chips.textContent = "";
+      mine.forEach(function (t) {
+        var c = document.createElement("span"), x = document.createElement("button");
+        c.className = "chip"; c.textContent = "#" + t;
+        x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Remove tag " + t);
+        x.onclick = function () { removeTag(t) };
+        c.append(x); chips.append(c);
+      });
+      taglist.textContent = "";   /* suggestions: tags you already use elsewhere */
+      Object.keys(allTags()).filter(function (t) { return mine.indexOf(t) < 0 }).sort().forEach(function (t) {
+        var o = document.createElement("option"); o.value = t; taglist.append(o);
+      });
+    }
+    function addTag(raw) {
+      var n = noteById(cur), t = normTag(raw);
+      if (!n || !t) return false;
+      n.tags = n.tags || [];
+      if (n.tags.indexOf(t) > -1 || n.tags.length >= 10) return false;
+      flush(); n.tags.push(t); commit(); renderTags(); return true;
+    }
+    function removeTag(t) {
+      var n = noteById(cur); if (!n || !n.tags) return;
+      flush(); n.tags = n.tags.filter(function (x) { return x !== t });
+      if (!n.tags.length) delete n.tags;
+      commit(); renderTags();
+    }
+    tagin.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === "," || e.key === " ") {
+        e.preventDefault();
+        if (tagin.value.trim()) { addTag(tagin.value); tagin.value = "" }
+      } else if (e.key === "Backspace" && !tagin.value) {   /* Backspace on an empty box removes the last tag */
+        var n = noteById(cur); if (n && n.tags && n.tags.length) removeTag(n.tags[n.tags.length - 1]);
+      }
+    });
+    tagin.addEventListener("input", function (e) {   /* picking a suggestion from the list */
+      if (e.inputType === "insertReplacementText" || !e.inputType) { addTag(tagin.value); tagin.value = "" }
+    });
+    tagin.addEventListener("blur", function () { if (tagin.value.trim()) { addTag(tagin.value); tagin.value = "" } });
+
+    /* the row of tags above the notes list: tap one to see only those notes */
+    function renderTagbar() {
+      var c = allTags(), ks = Object.keys(c).sort();
+      if (tagFilter && !c[tagFilter]) tagFilter = null;
+      tagbar.hidden = binMode || !ks.length; tagbar.textContent = "";
+      if (tagbar.hidden) return;
+      function chip(label, key) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "tag" + (key === tagFilter ? " on" : ""); b.textContent = label;
+        b.onclick = function () { tagFilter = (tagFilter === key) ? null : key; renderList() };
+        return b;
+      }
+      tagbar.append(chip("All", null));
+      ks.forEach(function (t) { tagbar.append(chip("#" + t + " " + c[t], t)) });
+    }
+
+    /* pinned notes stay at the top of the list */
+    function togglePin() {
+      flush(); var n = noteById(cur); if (!n) return;
+      if (n.pin) delete n.pin; else n.pin = Date.now();
+      save(); renderList(); toast(n.pin ? "Pinned to the top" : "Unpinned");
+    }
+
+    /* Writing pad — Touch, mouse and trackpad on photos: tap, press, pinch, resize handles, delete chip. */
+
+    /* ---------- direct manipulation: tap, drag, pinch ---------- */
+    function ids() { return G ? Object.keys(G.pts).length : 0 }
+    function two() { var a = Object.keys(G.pts).map(function (k) { return G.pts[k] }); return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }
+    function tap(im) {
+      var now = Date.now();
+      if (lastTapIm === im && now - lastTap < 320) { lastTap = 0; choose(im); openView(im); return }
+      lastTap = now; lastTapIm = im; choose(selIm === im ? null : im);
+    }
+    function lift(x, y) { clearTimeout(G.press && G.press.tm); G.press = null; G.mode = "drag"; dragStart(G.im, x, y) }
+    doc.addEventListener("pointerdown", function (e) {
+      var im = e.target.closest && e.target.closest("img.ph");
+      if (!im || (e.pointerType === "mouse" && e.button !== 0)) return;
+      e.preventDefault();
+      if (!G || G.im !== im) { G = { im: im, pts: {}, mode: null, press: null } }
+      G.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { im.setPointerCapture(e.pointerId) } catch (x) { }
+      var n = ids();
+      if (n === 2) {
+        clearTimeout(G.press && G.press.tm); G.press = null; if (G.mode === "drag") dragEnd(false);
+        G.mode = "pinch"; G.p0 = two(); G.k0 = im._k || 1; choose(im); sel.classList.add("act"); return;
+      }
+      if (n > 1 || G.mode) return;
+      var pr = G.press = { x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse", id: e.pointerId };
+      if (pr.touch && !im.classList.contains("sel")) pr.tm = setTimeout(function () { var q = G && G.pts[pr.id]; if (G && G.press === pr && q) lift(q.x, q.y) }, 260);
+    });
+    doc.addEventListener("pointermove", function (e) {
+      if (!G || !G.pts[e.pointerId]) return;
+      G.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (G.mode === "pinch") { var d = two(); if (d && G.p0) liveScale(G.im, G.k0 * d / G.p0); return }
+      if (G.mode === "drag") { D.x = e.clientX; D.y = e.clientY; return }
+      var pr = G.press; if (!pr || G.mode) return;
+      var dd = Math.hypot(e.clientX - pr.x, e.clientY - pr.y);
+      if (pr.touch && !G.im.classList.contains("sel")) { if (dd > 10) { clearTimeout(pr.tm); G.press = null } }
+      else if (dd > 6) lift(e.clientX, e.clientY);
+    });
+    function gEnd(e, cancel) {
+      if (!G || !G.pts[e.pointerId]) return; delete G.pts[e.pointerId];
+      var g = G; clearTimeout(g.press && g.press.tm);
+      if (g.mode === "pinch") { commitScale(g.im); sel.classList.remove("act"); g.mode = ids() ? "lock" : null }
+      else if (g.mode === "drag") { dragEnd(!cancel); g.mode = ids() ? "lock" : null }
+      else if (g.mode === "lock") { if (!ids()) g.mode = null }
+      else { var was = g.press; g.press = null; if (was && !cancel) tap(g.im) }
+      if (!ids()) G = null;
+    }
+    doc.addEventListener("pointerup", function (e) { gEnd(e, false) });
+    doc.addEventListener("pointercancel", function (e) { gEnd(e, true) });
+
+    /* corner handles: proportional resize */
+    sel.addEventListener("pointerdown", function (e) {
+      var h = e.target.closest && e.target.closest(".hd"); if (!h || !selIm) return;
+      e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+      var im = selIm, x0 = e.clientX, bw = im.getBoundingClientRect().width || 1, k0 = im._k || 1, sx = h.dataset.c.indexOf("w") > -1 ? -1 : 1;
+      sel.classList.add("act");
+      h.onpointermove = function (ev) { liveScale(im, k0 * (bw + sx * (ev.clientX - x0)) / bw) };
+      h.onpointerup = h.onpointercancel = function () { h.onpointermove = h.onpointerup = h.onpointercancel = null; sel.classList.remove("act"); commitScale(im) };
+    });
+    dl.addEventListener("click", function (e) {
+      e.stopPropagation(); if (!selIm) return;
+      if (!sure) { sure = true; dl.classList.add("arm"); dl.append(" Remove?"); clearTimeout(timer); timer = setTimeout(function () { sure = false; dl.classList.remove("arm"); dl.innerHTML = svg(TRASH) }, 3000); return }
+      removePhoto(selIm);
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.key !== "Delete" && e.key !== "Backspace") || !selIm) return;
+      var a = document.activeElement; if (a && (a.isContentEditable || a.tagName === "INPUT")) return;
+      e.preventDefault(); removePhoto(selIm);
+    });
+
+    /* Writing pad — Dragging a photo to a new place (ghost, drop marker, landing animation). */
+
+    /* ---------- moving a photo ----------
+       the full-size photo follows the pointer; a caret shows where it will land;
+       on release it glides into place while the text slides to make room */
+    var mk = document.createElement("div"); mk.className = "mark"; document.body.append(mk);
+    function cfp(x, y) {
+      if (document.caretPositionFromPoint) { var p = document.caretPositionFromPoint(x, y); return p && { n: p.offsetNode, o: p.offset } }
+      if (document.caretRangeFromPoint) { var r = document.caretRangeFromPoint(x, y); return r && { n: r.startContainer, o: r.startOffset } }
+      return null;
+    }
+    function dragStart(im, x, y) {
+      var r = im.getBoundingClientRect(), g = document.createElement("div"), gi = new Image(), bd = document.createElement("span");
+      var k = Math.min(1, innerHeight * .6 / (r.height || 1));
+      g.className = "ghost"; gi.src = im.src; g.append(gi, bd); g.style.width = r.width + "px"; document.body.append(g);
+      im.classList.add("lift"); choose(null);
+      D = { im: im, g: g, bd: bd, x: x, y: y, gx: (x - r.left) * k, gy: (y - r.top) * k, k: k, w0: r.width, rc: doc.getBoundingClientRect(), key: "", t: 0, range: null, side: null, raf: 0 };
+      D.g.style.transform = "translate3d(" + (x - D.gx) + "px," + (y - D.gy) + "px,0) scale(" + k + ")";
+      if (navigator.vibrate) navigator.vibrate(12);
+      D.raf = requestAnimationFrame(dragFrame);
+    }
+    function dragFrame(now) {
+      if (!D) return;
+      var rc = D.rc, v = 0;
+      if (D.y < rc.top + 70) v = -Math.min(26, Math.ceil((rc.top + 70 - D.y) / 3));
+      else if (D.y > rc.bottom - 70) v = Math.min(26, Math.ceil((D.y - (rc.bottom - 70)) / 3));
+      if (v) doc.scrollTop += v;
+      D.g.style.transform = "translate3d(" + (D.x - D.gx) + "px," + (D.y - D.gy) + "px,0) scale(" + D.k + ")";
+      var key = D.x + "," + D.y + "," + doc.scrollTop;
+      if (key !== D.key && now - D.t > 40) { D.key = key; D.t = now; aim(rc) }
+      D.raf = requestAnimationFrame(dragFrame);
+    }
+    function aim(rc) {
+      var x = clamp(D.x, rc.left + 2, rc.right - 2), y = clamp(D.y, rc.top + 2, rc.bottom - 2), c = cfp(x, y), r = null;
+      if (c && c.n && ed.contains(c.n)) { try { r = document.createRange(); r.setStart(c.n, c.o); r.collapse(true) } catch (e) { r = null } }
+      if (r && r.startContainer === ed) {
+        var o = r.startOffset, cnt = ed.children.length, kid = ed.children[Math.min(o, cnt - 1)];
+        if (kid) { r.selectNodeContents(kid); r.collapse(o < cnt) } else r = null;
+      }
+      if (!r) {
+        var best = 1e9, pick = null;
+        [].forEach.call(ed.children, function (k) { var b = k.getBoundingClientRect(), dy = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0; if (dy < best) { best = dy; pick = k } });
+        if (!pick) return;
+        r = document.createRange(); r.selectNodeContents(pick); r.collapse(y < pick.getBoundingClientRect().top);
+      }
+      var rr = r.getClientRects()[0], ok = rr && rr.height > 0, bb = (blockOf(r.startContainer) || ed).getBoundingClientRect();
+      if (mk.style.display !== "block") {
+        mk.classList.add("snap"); mk.style.display = "block";
+        requestAnimationFrame(function () { requestAnimationFrame(function () { mk.classList.remove("snap") }) });
+      }
+      mk.style.transform = "translate3d(" + (ok ? rr.left : bb.left) + "px," + (ok ? rr.top : bb.top) + "px,0)";
+      mk.style.height = (ok ? rr.height : 30) + "px";
+      var rel = (D.x - rc.left) / rc.width;
+      D.side = +D.im.dataset.w >= 99 ? null : rel < .5 ? "l" : "r";
+      D.bd.textContent = D.side ? "Text wraps · photo on " + (D.side === "l" ? "left" : "right") : "Full width";
+      D.range = r;
+    }
+    function dragEnd(ok) {
+      var d = D; if (!d) return; D = null; cancelAnimationFrame(d.raf); mk.style.display = "none";
+      var im = d.im; im.classList.remove("lift");
+      var cp = null;
+      function done() { d.g.remove(); im.style.visibility = ""; if (cp) cp.style.visibility = ""; choose(im) }
+      if (!ok || !d.range) {
+        if (d.g.animate && !REDUCED) d.g.animate([{ opacity: .82 }, { opacity: 0 }], { duration: 160 }).onfinish = function () { d.g.remove() };
+        else d.g.remove();
+        return;
+      }
+      var from = d.g.style.transform, fin = null, op = im.parentNode;
+      flip(function () {
+        cp = capOf(im); var pack = document.createDocumentFragment();
+        pack.append(im); if (cp) pack.append(cp);
+        try { d.range.insertNode(pack) } catch (e) { (op && op.isConnected ? op : ed).append(pack) }
+        if (op && op !== ed && op.isConnected && !op.childNodes.length) op.remove();
+        ed.normalize(); setFloat(im, d.side);
+        im.style.visibility = "hidden"; if (cp) cp.style.visibility = "hidden"; fin = im.getBoundingClientRect();   /* where it will end up */
+      });
+      if (d.g.animate && !REDUCED) {
+        d.g.animate([{ transform: from }, { transform: "translate3d(" + fin.left + "px," + fin.top + "px,0) scale(" + (fin.width / d.w0 || 1) + ")" }],
+          { duration: 240, easing: EASE, fill: "forwards" }).onfinish = done;
+      } else done();
+      commit();
+    }
+
+    /* Writing pad — Editing a photo: captions, turning it, and swapping in the edited picture. */
+
+    function newPhotoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }
+
+    /* the best stored copy of a photo, loaded as an image we can draw from */
+    function loadFullImage(id, cb) {
+      getFull(id, function (f) {
+        function go(src) {
+          if (!src) return cb(null);
+          var im = new Image(); im.onload = function () { cb(im) }; im.onerror = function () { cb(null) }; im.src = src;
+        }
+        if (f) go(f); else getPhoto(id, go);
+      });
+    }
+    /* an edited picture is saved as a NEW photo, so Undo can still bring the old one back */
+    function swapPhoto(im, e) {
+      var id = newPhotoId();
+      putPhoto(id, e.t); putPhoto(id + ":f", e.f, true);
+      flush();
+      flip(function () {
+        im.dataset.id = id; im.dataset.r = e.r; im.style.aspectRatio = "1 / " + e.r; im.src = e.t;
+      });
+      commit(); place();
+    }
+    function rotatePhoto(im, deg) {   /* 90 = clockwise, 270 = counter-clockwise */
+      if (editBusy) return; editBusy = true;
+      loadFullImage(im.dataset.id, function (img) {
+        editBusy = false;
+        if (!img) { toast("Couldn’t open that photo"); return }
+        if (!ed.contains(im)) return;
+        swapPhoto(im, encodeImage(img, { rot: deg }));
+      });
+    }
+
+    /* ---------- captions ----------
+       a caption is a small text element right after its photo; it floats and wraps together with it */
+    function capOf(im) { var n = im.nextSibling; return n && n.nodeType === 1 && n.classList.contains("cap") ? n : null }
+    function setCaption(im, text) {
+      text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 140);
+      var c = capOf(im);
+      if (!text) { if (c) c.remove(); im.classList.remove("hascap"); return }
+      if (!c) { c = document.createElement("span"); c.className = "cap"; c.contentEditable = "false"; im.after(c) }
+      c.textContent = text; im.classList.add("hascap"); layout(im);
+    }
+    function startCaption() {
+      if (!selIm) return;
+      var c = capOf(selIm);
+      ppill.classList.add("editing");
+      ppill.querySelectorAll("[data-pa]").forEach(function (b) { b.hidden = b.dataset.pa !== "ok" });
+      capIn.hidden = false; capIn.value = c ? c.textContent : "";
+      place(); capIn.focus();
+    }
+    function endCaption() {
+      if (capIn.hidden && !ppill.classList.contains("editing")) return;
+      ppill.classList.remove("editing");
+      ppill.querySelectorAll("[data-pa]").forEach(function (b) { b.hidden = b.dataset.pa === "ok" });
+      capIn.hidden = true;
+    }
+    function saveCaption() {
+      var im = selIm; if (!im) return;
+      var v = capIn.value; flush();
+      flip(function () { setCaption(im, v) });
+      endCaption(); commit(); place();
+    }
+
+    /* the small toolbar under a selected photo */
+    ppill.addEventListener("pointerdown", function (e) { if (e.target.closest("button")) e.preventDefault() });
+    ppill.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b || !selIm) return;
+      var a = b.dataset.pa;
+      if (a === "cap") startCaption();
+      else if (a === "ok") saveCaption();
+      else if (a === "l") rotatePhoto(selIm, 270);
+      else if (a === "r") rotatePhoto(selIm, 90);
+      else if (a === "crop") openCrop(selIm);
+    });
+    capIn.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); saveCaption() }
+      else if (e.key === "Escape") { e.stopPropagation(); endCaption() }
+    });
+    /* tapping a caption selects its photo and lets you edit the caption */
+    ed.addEventListener("click", function (e) {
+      var c = e.target.closest && e.target.closest(".cap");
+      if (!c || !ed.contains(c)) return;
+      var im = c.previousSibling;
+      if (im && im.nodeType === 1 && im.classList.contains("ph")) { choose(im); startCaption() }
+    });
+
+    /* Writing pad — Cropping a photo: a full-screen editor with a draggable crop frame. */
+
+    var CURSORS = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", w: "ew-resize", e: "ew-resize", move: "move" };
+
+    function openCrop(im) {
+      if (editBusy) return; editBusy = true;
+      loadFullImage(im.dataset.id, function (img) {
+        editBusy = false;
+        if (!img) { toast("Couldn’t open that photo"); return }
+        CR = { im: im, img: img, ratio: 0, rx: 0, ry: 0, rw: img.width, rh: img.height, drag: null, k: 1, dpr: Math.min(2, window.devicePixelRatio || 1) };
+        cropEl.hidden = false;
+        crRatios.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.dataset.r === "0") });
+        sizeCrop(); drawCrop();
+      });
+    }
+    function closeCrop() { cropEl.hidden = true; CR = null }
+    function sizeCrop() {
+      var st = crStage.getBoundingClientRect(), W = CR.img.width, H = CR.img.height;
+      CR.k = Math.min((st.width || W) / W, (st.height || H) / H, 1);
+      crCv.style.width = Math.round(W * CR.k) + "px"; crCv.style.height = Math.round(H * CR.k) + "px";
+      crCv.width = Math.round(W * CR.k * CR.dpr); crCv.height = Math.round(H * CR.k * CR.dpr);
+    }
+    function drawCrop() {
+      var c = crCv.getContext("2d"); if (!c) return;
+      var k = CR.k * CR.dpr, x = CR.rx * k, y = CR.ry * k, w = CR.rw * k, h = CR.rh * k, d = CR.dpr, i;
+      c.clearRect(0, 0, crCv.width, crCv.height);
+      c.drawImage(CR.img, 0, 0, crCv.width, crCv.height);
+      c.fillStyle = "rgba(0,0,0,.55)";   /* dim everything outside the frame */
+      c.fillRect(0, 0, crCv.width, y); c.fillRect(0, y + h, crCv.width, crCv.height - y - h);
+      c.fillRect(0, y, x, h); c.fillRect(x + w, y, crCv.width - x - w, h);
+      c.strokeStyle = "rgba(255,255,255,.4)"; c.lineWidth = d;
+      for (i = 1; i < 3; i++) {
+        c.beginPath(); c.moveTo(x + w * i / 3, y); c.lineTo(x + w * i / 3, y + h); c.moveTo(x, y + h * i / 3); c.lineTo(x + w, y + h * i / 3); c.stroke();
+      }
+      c.strokeStyle = "#fff"; c.lineWidth = 2 * d; c.strokeRect(x, y, w, h);
+      c.fillStyle = "#fff"; var s = 14 * d;
+      [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(function (p) { c.fillRect(p[0] - s / 2, p[1] - s / 2, s, s) });
+    }
+    function cropPoint(e) {   /* pointer position in photo pixels */
+      var b = crCv.getBoundingClientRect();
+      return { x: (e.clientX - b.left) * CR.img.width / (b.width || 1), y: (e.clientY - b.top) * CR.img.height / (b.height || 1) };
+    }
+    function cropHit(p) {
+      var tol = 24 / CR.k, x1 = CR.rx, y1 = CR.ry, x2 = CR.rx + CR.rw, y2 = CR.ry + CR.rh;
+      function near(a, b) { return Math.abs(a - b) <= tol }
+      var nx = near(p.x, x1), ex = near(p.x, x2), ny = near(p.y, y1), sy = near(p.y, y2);
+      if (ny && nx) return "nw"; if (ny && ex) return "ne"; if (sy && nx) return "sw"; if (sy && ex) return "se";
+      var inX = p.x > x1 && p.x < x2, inY = p.y > y1 && p.y < y2;
+      if (!CR.ratio) {   /* sides can only be dragged on their own when the shape is free */
+        if (ny && inX) return "n"; if (sy && inX) return "s"; if (nx && inY) return "w"; if (ex && inY) return "e";
+      }
+      return inX && inY ? "move" : null;
+    }
+    function cropDrag(p) {
+      var d = CR.drag, r = d.r, W = CR.img.width, H = CR.img.height, min = Math.max(24, Math.min(W, H) * .05), h = d.h;
+      var ox1 = r.x, oy1 = r.y, ox2 = r.x + r.w, oy2 = r.y + r.h, x1 = ox1, y1 = oy1, x2 = ox2, y2 = oy2, dx = p.x - d.p.x, dy = p.y - d.p.y;
+      if (h === "move") {
+        x1 = clamp(ox1 + dx, 0, W - r.w); y1 = clamp(oy1 + dy, 0, H - r.h); x2 = x1 + r.w; y2 = y1 + r.h;
+      } else if (CR.ratio) {   /* fixed shape: grow from the opposite corner */
+        var west = h.indexOf("w") > -1, north = h.indexOf("n") > -1,
+          ax = west ? ox2 : ox1, ay = north ? oy2 : oy1, maxW = west ? ax : W - ax, maxH = north ? ay : H - ay,
+          w = Math.max(Math.abs(p.x - ax), Math.abs(p.y - ay) * CR.ratio);
+        w = Math.max(min, Math.min(w, maxW, maxH * CR.ratio));
+        var hh = w / CR.ratio;
+        x1 = west ? ax - w : ax; x2 = west ? ax : ax + w; y1 = north ? ay - hh : ay; y2 = north ? ay : ay + hh;
+      } else {
+        if (h.indexOf("n") > -1) y1 = clamp(oy1 + dy, 0, oy2 - min);
+        if (h.indexOf("s") > -1) y2 = clamp(oy2 + dy, oy1 + min, H);
+        if (h.indexOf("w") > -1) x1 = clamp(ox1 + dx, 0, ox2 - min);
+        if (h.indexOf("e") > -1) x2 = clamp(ox2 + dx, ox1 + min, W);
+      }
+      CR.rx = x1; CR.ry = y1; CR.rw = x2 - x1; CR.rh = y2 - y1;
+    }
+
+    crCv.addEventListener("pointerdown", function (e) {
+      if (!CR) return; e.preventDefault();
+      try { crCv.setPointerCapture(e.pointerId) } catch (x) { }
+      var p = cropPoint(e), h = cropHit(p);
+      CR.drag = h ? { h: h, p: p, r: { x: CR.rx, y: CR.ry, w: CR.rw, h: CR.rh } } : null;
+    });
+    crCv.addEventListener("pointermove", function (e) {
+      if (!CR) return;
+      var p = cropPoint(e);
+      if (!CR.drag) { crCv.style.cursor = CURSORS[cropHit(p)] || "default"; return }
+      cropDrag(p); drawCrop();
+    });
+    function cropRelease() { if (CR) CR.drag = null }
+    crCv.addEventListener("pointerup", cropRelease);
+    crCv.addEventListener("pointercancel", cropRelease);
+    crRatios.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b || !CR) return;
+      var r = +b.dataset.r; CR.ratio = r;
+      crRatios.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b) });
+      if (r) {   /* the biggest frame of that shape inside the current one, kept centred */
+        var w = CR.rw, h = w / r; if (h > CR.rh) { h = CR.rh; w = h * r }
+        CR.rx += (CR.rw - w) / 2; CR.ry += (CR.rh - h) / 2; CR.rw = w; CR.rh = h;
+      }
+      drawCrop();
+    });
+    crApply.addEventListener("click", function () {
+      var c = CR; if (!c) return; closeCrop();
+      if (c.rw >= c.img.width - 1 && c.rh >= c.img.height - 1) return;   /* nothing was cropped */
+      if (!ed.contains(c.im)) return;
+      swapPhoto(c.im, encodeImage(c.img, { sx: Math.round(c.rx), sy: Math.round(c.ry), sw: Math.round(c.rw), sh: Math.round(c.rh) }));
+    });
+    crCancel.addEventListener("click", closeCrop);
+    window.addEventListener("resize", function () { if (CR) { sizeCrop(); drawCrop() } });
+
+    /* Writing pad — Export a note, back up everything, restore from a backup. */
+
+    /* ---------- export, backup, restore ---------- */
+    try { if (window.claude && window.claude.use) window.claude.use("downloads").then(function (x) { DL = x }).catch(function () { }) } catch (e) { }
+
+    /* inside Claude the page asks for permission to save a file; in a normal browser it is a plain download */
+    function canSave() { return !!DL || !window.claude }
+    function saveFile(name, blob) {
+      if (DL) {
+        DL.save({ filename: name, data: blob }).then(function () { toast("Saved “" + name + "”") }).catch(function (e) { if (!e || e.code !== "declined") toast("Couldn’t save the file") });
+        return;
+      }
+      if (window.claude) { toast("Saving files isn’t available here"); return }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href) }, 4000); toast("Saved “" + name + "”");
+    }
+    function loadPics(ids, full, cb) {
+      var out = {}, i = 0;
+      (function next() {
+        if (i >= ids.length) return cb(out);
+        var id = ids[i++]; function got(d) { if (d) out[id] = d; next() }
+        if (full) getFull(id, function (f) { if (f) got(f); else getPhoto(id, got) }); else getPhoto(id, got);
+      })();
+    }
+    function noteHTML(n, pics) {
+      var out = [], open = "";
+      function close() { if (open) { out.push("</" + open + ">"); open = "" } }
+      n.d.forEach(function (l) {
+        var mk = l[0] && l[0].p ? l[0] : null, p = mk ? mk.p : "";
+        var body = l.map(function (it) {
+          if (typeof it === "string") return esc(it);
+          if (it.p) return "";
+          if (it.id) {
+            var src = pics[it.id]; if (!src) return "";
+            var w = +it.w || 100, mg = w < 99 ? (it.a === "r" ? "float:right;margin:4px 0 8px 16px;" : "float:left;margin:4px 16px 8px 0;") : "display:block;margin:8px 0;";
+            if (it.cap) return '<span style="display:block;width:' + w + '%;' + mg + '"><img src="' + src + '" style="display:block;width:100%;height:auto;border-radius:8px" alt="Photo"><span style="display:block;margin-top:4px;font:italic 14px/1.4 Georgia,serif;color:#7a746b;text-align:center">' + esc(it.cap) + '</span></span>';
+            return '<img src="' + src + '" style="width:' + w + '%;height:auto;border-radius:8px;' + mg + '" alt="Photo">';
+          }
+          var h = esc(it.t || ""); if (it.u) h = "<u>" + h + "</u>"; if (it.i) h = "<i>" + h + "</i>"; if (it.b) h = "<b>" + h + "</b>"; return h;
+        }).join("");
+        if (p === "ul" || p === "ol") { if (open !== p) { close(); open = p; out.push("<" + p + ">") } out.push("<li>" + (body || "&nbsp;") + "</li>"); return }
+        close();
+        if (p === "h1") out.push("<h2>" + body + "</h2>");
+        else if (p === "h2") out.push("<h3>" + body + "</h3>");
+        else if (p === "todo") out.push("<p>" + (mk.c ? "☑ " : "☐ ") + body + "</p>");
+        else out.push("<p>" + (body || "&nbsp;") + "</p>");
+      });
+      close();
+      return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(n.t || "Untitled") +
+        '</title><style>body{max-width:720px;margin:40px auto;padding:0 20px;font:18px/1.7 Georgia,"Iowan Old Style",serif;color:#1f1d1a}h1{font-size:30px;line-height:1.3}h2{font-size:24px;line-height:1.3;margin:1em 0 .3em}h3{font-size:20px;line-height:1.35;margin:.9em 0 .25em}p{margin:0 0 .6em;white-space:pre-wrap;overflow-wrap:break-word}ul,ol{margin:0 0 .6em;padding-left:1.4em}p.tags{color:#7a746b;font-size:15px}@media print{body{margin:0;max-width:none}}</style></head><body>' +
+        (n.t ? "<h1>" + esc(n.t) + "</h1>" : "") + ((n.tags && n.tags.length) ? '<p class="tags">' + n.tags.map(function (t) { return "#" + esc(t) }).join(" ") + "</p>" : "") + out.join("\n") + "</body></html>";
+    }
+    function noteMD(n) {
+      var out = [], prev = "", num = 0;
+      n.d.forEach(function (l) {
+        var mk = l[0] && l[0].p ? l[0] : null, p = mk ? mk.p : "";
+        var t = l.map(function (it) {
+          if (typeof it === "string") return it;
+          if (it.p) return "";
+          if (it.id) return it.cap ? "*(photo: " + it.cap + ")*" : "*(photo)*";
+          var x = it.t || ""; if (!x.trim()) return x;
+          if (it.b) x = "**" + x + "**"; if (it.i) x = "*" + x + "*"; if (it.u) x = "<u>" + x + "</u>"; return x;
+        }).join("");
+        var line;
+        if (p === "h1") line = "## " + t; else if (p === "h2") line = "### " + t; else if (p === "ul") line = "- " + t;
+        else if (p === "ol") { num = prev === "ol" ? num + 1 : 1; line = num + ". " + t }
+        else if (p === "todo") line = (mk.c ? "- [x] " : "- [ ] ") + t; else line = t;
+        if (out.length) out.push((p === "ul" || p === "ol" || p === "todo") && prev === p ? "\n" : "\n\n");
+        out.push(line); prev = p;
+      });
+      return (n.t ? "# " + n.t + "\n\n" : "") + ((n.tags && n.tags.length) ? "Tags: " + n.tags.map(function (t) { return "#" + t }).join(" ") + "\n\n" : "") + out.join("");
+    }
+    function exportNote(kind) {
+      var n = noteById(cur); if (!n) return;
+      var name = slug(n.t) + "-" + day();
+      if (kind === "md") { saveFile(name + ".md", new Blob([noteMD(n)], { type: "text/markdown" })); return }
+      loadPics(photoIds(n), true, function (pics) { saveFile(name + ".html", new Blob([noteHTML(n, pics)], { type: "text/html" })) });
+    }
+    function backup() {
+      toast("Preparing your backup…");
+      var ids = {}; notes.forEach(function (n) { photoIds(n).forEach(function (i) { ids[i] = 1 }) });
+      var all = Object.keys(ids), photos = {}, i = 0;
+      (function next() {
+        if (i >= all.length) {
+          var data = { app: "writing-pad", v: 1, saved: new Date().toISOString(), notes: notes, photos: photos };
+          saveFile("writing-pad-backup-" + day() + ".json", new Blob([JSON.stringify(data)], { type: "application/json" })); return;
+        }
+        var id = all[i++];
+        getPhoto(id, function (t) { getFull(id, function (f) { if (t) photos[id] = { t: t, f: f || null }; next() }) });
+      })();
+    }
+    rst.addEventListener("change", function () {
+      var f = rst.files && rst.files[0]; rst.value = ""; if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        var o; try { o = JSON.parse(fr.result) } catch (e) { o = null }
+        if (!o || o.app !== "writing-pad" || !Array.isArray(o.notes)) { toast("That doesn’t look like a Writing pad backup"); return }
+        flush();
+        Object.keys(o.photos || {}).forEach(function (id) { var p = o.photos[id]; if (p && p.t) { putPhoto(id, p.t); if (p.f) putPhoto(id + ":f", p.f, true) } });
+        var added = 0;
+        o.notes.forEach(function (b) {
+          if (!b || !b.id) return; var ex = noteById(b.id);
+          if (!ex) { notes.push(b); added++ }
+          else if ((b.u || 0) > (ex.u || 0)) { notes[notes.indexOf(ex)] = b; delete H[b.id]; added++ }
+        });
+        save();
+        var l = live(), c = noteById(cur);
+        if (l.length) select(c && !c.x ? cur : l[0].id, false); else renderList();
+        toast(added ? "Restored " + added + " note" + (added > 1 ? "s" : "") : "Nothing new in that backup");
+      };
+      fr.readAsText(f);
+    });
+
+    /* Writing pad — Toast message, the “more” menu, undo/redo buttons and keyboard shortcuts. */
+
+    /* ---------- small message at the bottom ---------- */
+    function toast(msg, label, fn) {
+      var b = toastEl.querySelector("button");
+      toastEl.firstChild.textContent = msg; b.hidden = !label; b.textContent = label || ""; tact = fn || null;
+      toastEl.classList.add("on"); clearTimeout(tt);
+      tt = setTimeout(function () { toastEl.classList.remove("on") }, label ? 6000 : 3200);
+    }
+    toastEl.querySelector("button").onclick = function () { var f = tact; tact = null; toastEl.classList.remove("on"); if (f) f() };
+
+    /* ---------- the “more” menu ---------- */
+    more.onclick = function (e) {
+      e.stopPropagation(); var open = menu.hidden; menu.hidden = !open;
+      if (open) { var cn = noteById(cur); menu.querySelector('[data-a="pin"]').textContent = cn && cn.pin ? "Unpin note" : "Pin note" }
+      if (open) menu.querySelectorAll('[data-a="html"],[data-a="md"],[data-a="backup"]').forEach(function (b) { b.disabled = !canSave(); b.title = canSave() ? "" : "Saving files isn’t available here" });
+    };
+    menu.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("button"); if (!b || b.disabled) return;
+      menu.hidden = true; flush();
+      var a = b.dataset.a;
+      if (a === "pin") togglePin(); else if (a === "bin") toBin(); else if (a === "restore") rst.click(); else if (a === "html" || a === "md") exportNote(a); else if (a === "backup") backup();
+    });
+    document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true });
+    ub.onclick = undo; rb.onclick = redo;
+    binBtn.onclick = function () { binMode = !binMode; renderList() };
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { menu.hidden = true; if (!aiPanel.hidden) closeAI(); if (!cropEl.hidden) closeCrop(); return }
+      var a = document.activeElement; if (a && a.tagName === "INPUT") return;   /* title and search keep their own undo */
+      var k = (e.key || "").toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (k === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo() }
+      else if (k === "y") { e.preventDefault(); redo() }
+    });
+
+    /* Writing pad — Bold / italic / underline, headings, lists, checklists and their keyboard behaviour. */
+
+    /* ---------- formatting: bold / italic / underline, headings, lists, checklists ---------- */
+    function wrapStray() {   /* make sure every line lives in its own block */
+      var cur = null;
+      [].slice.call(ed.childNodes).forEach(function (k) {
+        if (k.nodeType === 1 && BLK.test(k.nodeName)) { cur = null; return }
+        if (!cur) { cur = document.createElement("div"); ed.insertBefore(cur, k) }
+        cur.appendChild(k);
+      });
+      if (!ed.firstChild) { var d = document.createElement("div"); d.append(document.createElement("br")); ed.append(d) }
+    }
+    function blocksIn(r) {
+      var kids = ed.children, a = blockOf(r.startContainer) || kids[Math.min(r.startOffset, kids.length - 1)],
+        z = blockOf(r.endContainer) || kids[Math.max(0, Math.min(r.endOffset, kids.length) - 1)], out = [], on = false;
+      [].forEach.call(kids, function (k) { if (k === a) on = true; if (on) out.push(k); if (k === z) on = false });
+      return out;
+    }
+    function setBlock(t) {
+      wrapStray();
+      var s = getSelection(); if (!s.rangeCount) return;
+      var bs = blocksIn(s.getRangeAt(0)); if (!bs.length) return;
+      var all = bs.every(function (b) { return b.dataset.p === t });
+      bs.forEach(function (b) { if (all) { delete b.dataset.p; delete b.dataset.c } else { b.dataset.p = t; if (t !== "todo") delete b.dataset.c } });
+    }
+    function restoreSel() {
+      var s = getSelection(), need = !s.rangeCount || !ed.contains(s.anchorNode);
+      try { ed.focus({ preventScroll: true }) } catch (e) { }   /* focus first, then put the cursor back */
+      if (need) {
+        var r = lastR && ed.contains(lastR.startContainer) ? lastR.cloneRange() : null;
+        if (!r) { r = document.createRange(); var k = ed.lastChild || ed; r.selectNodeContents(k); r.collapse(false) }
+        s.removeAllRanges(); s.addRange(r);
+      }
+    }
+    function fmtState() {
+      var s = getSelection(); if (!s || !s.rangeCount || !ed.contains(s.anchorNode)) return;
+      var b = blockOf(s.anchorNode), p = b && b.dataset ? b.dataset.p || "" : "";
+      fbar.querySelectorAll("button").forEach(function (x) {
+        var on = false;
+        if (x.dataset.b) on = p === x.dataset.b;
+        else { try { on = !!document.queryCommandState(x.dataset.f) } catch (e) { } }
+        x.classList.toggle("on", on);
+      });
+    }
+    fbar.addEventListener("pointerdown", function (e) { if (e.target.closest("button")) e.preventDefault() });   /* keep the cursor in the text */
+    fbar.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.id === "aiBtn") { toggleAI(); return }
+      flush(); restoreSel();
+      if (b.dataset.f) { try { document.execCommand("styleWithCSS", false, false) } catch (x) { } document.execCommand(b.dataset.f) }
+      else setBlock(b.dataset.b);
+      commit(); fmtState();
+    });
+    function isEmpty(b) { return !b.textContent.replace(/\u200b/g, "") && !b.querySelector("img") }
+    function atStart(b) {
+      var s = getSelection(), r = document.createRange(); r.selectNodeContents(b); r.setEnd(s.anchorNode, s.anchorOffset);
+      var f = r.cloneContents(); return !f.textContent && !f.querySelector("img");
+    }
+    /* Enter on an empty list item ends the list; Backspace at the start of a list item or heading turns it back into plain text */
+    ed.addEventListener("keydown", function (e) {
+      var s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return;
+      var b = blockOf(s.anchorNode); if (!b || !b.dataset || !b.dataset.p) return;
+      if ((e.key === "Enter" && !e.shiftKey && isEmpty(b)) || (e.key === "Backspace" && atStart(b))) {
+        e.preventDefault(); flush(); delete b.dataset.p; delete b.dataset.c; commit(); fmtState();
+      }
+    });
+    /* after Enter: a new line after a heading is plain text, after a list item it is another list item */
+    function fixNewBlock() {
+      var s = getSelection(); if (!s.rangeCount) return;
+      var b = blockOf(s.anchorNode); if (!b || !b.dataset) return;
+      var pv = b.previousElementSibling, pp = pv && pv.dataset ? pv.dataset.p || "" : "";
+      if (/^h[12]$/.test(b.dataset.p || "") && isEmpty(b)) delete b.dataset.p;
+      else if (pp === "ul" || pp === "ol" || pp === "todo") b.dataset.p = pp;
+      delete b.dataset.c;
+    }
+    /* typing "- ", "1. ", "# ", "## " or "[] " at the start of a line starts a list or heading */
+    function mdShortcut() {
+      var s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return;
+      var b = blockOf(s.anchorNode); if (!b || !b.dataset || b.dataset.p || b.querySelector("img")) return;
+      var m = { "- ": "ul", "* ": "ul", "• ": "ul", "1. ": "ol", "# ": "h1", "## ": "h2", "[] ": "todo", "[ ] ": "todo" }[b.textContent.replace(/\u00a0/g, " ")];
+      if (!m) return;
+      b.innerHTML = ""; b.append(document.createElement("br")); b.dataset.p = m;
+      var r = document.createRange(); r.setStart(b, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+    }
+    /* tick / untick a checklist item by tapping its box */
+    ed.addEventListener("click", function (e) {
+      var b = e.target; if (!b || b.parentNode !== ed || !b.dataset || b.dataset.p !== "todo") return;
+      if (e.clientX - b.getBoundingClientRect().left > (parseFloat(getComputedStyle(b).paddingLeft) || 30)) return;
+      flush(); if (b.dataset.c) delete b.dataset.c; else b.dataset.c = "1";
+      commit();
+    });
+
+    /* Writing pad — “Ask Claude”: fix spelling, improve, shorten, summarize, suggest a title, or ask anything about your text. */
+
+    var AI = null, aiRun = null, aiData = null;
+    var AI_TASKS = {
+      fix: "Fix spelling, grammar and punctuation. Keep the wording, tone and meaning exactly as they are.",
+      improve: "Rewrite the text so it is clearer and flows better. Keep the meaning, the tone and the original language.",
+      shorter: "Make the text about half as long. Keep the key points and the original language.",
+      summary: "Summarize the note in 2 to 4 short sentences, in the same language as the note.",
+      title: "Suggest one short title (at most 8 words) for the note, in the same language as the note."
+    };
+
+    /* the button only appears where Claude help is available (it is not in a plain browser) */
+    try {
+      if (window.claude && window.claude.use) window.claude.use("sample").then(function (x) {
+        AI = x || null; aiBtn.hidden = aiSep.hidden = !AI;
+      }).catch(function () { });
+    } catch (e) { }
+
+    /* plain text of a selection, one line per paragraph */
+    function rangeText(r) {
+      var d = document.createElement("div"), parts = [], cur = "";
+      d.append(r.cloneContents());
+      [].forEach.call(d.childNodes, function (c) {
+        if (c.nodeType === 1 && BLK.test(c.nodeName)) { if (cur) { parts.push(cur); cur = "" } parts.push(c.textContent) }
+        else cur += c.textContent;
+      });
+      if (cur) parts.push(cur);
+      return parts.join("\n");
+    }
+    function aiContext() {
+      var n = noteById(cur), r = lastR && ed.contains(lastR.startContainer) && !lastR.collapsed ? lastR : null, t = r ? rangeText(r).trim() : "";
+      return { sel: t, range: t ? r.cloneRange() : null, whole: n ? n.b : "" };
+    }
+    function aiShowContext() {
+      var c = aiData;
+      aiCtx.textContent = c.sel ? "Selected text · " + wc(c.sel) + " words" : "Whole note · " + wc(c.whole) + " words";
+      aiPanel.querySelectorAll("[data-need]").forEach(function (b) { b.disabled = !c.sel; b.title = c.sel ? "" : "Select some text in the note first" });
+    }
+    function toggleAI() { if (aiPanel.hidden) openAI(); else closeAI() }
+    function openAI() {
+      flush(); aiData = aiContext();
+      aiPanel.hidden = false; aiRes.hidden = true; aiQ.value = ""; aiPanel.classList.remove("busy");
+      aiBtn.classList.add("on"); aiShowContext();
+    }
+    function closeAI() { cancelAI(); aiPanel.hidden = true; aiBtn.classList.remove("on") }
+    function cancelAI() { if (aiRun) { aiRun.abort(); aiRun = null } aiPanel.classList.remove("busy") }
+    function aiMsg(m) { aiRes.hidden = false; aiTxt.classList.remove("wait"); aiTxt.textContent = m; aiBtns.textContent = "" }
+
+    function runAI(task, custom) {
+      if (!AI || aiPanel.classList.contains("busy")) return;
+      flush();
+      var c = aiData || aiContext(), n = noteById(cur);
+      var useSel = !!c.sel && (task === "fix" || task === "improve" || task === "shorter" || task === "custom");
+      var text = useSel ? c.sel : (n ? n.b : "");
+      var job = task === "custom" ? String(custom || "").trim() : AI_TASKS[task];
+      if (!job) return;
+      if (!text.trim()) { aiMsg("There’s nothing to work on yet — write something first."); return }
+      if (text.length > 20000) { aiMsg("That’s a lot of text — select a smaller part and try again."); return }
+      var prompt = "You are helping edit text in someone’s personal notes app.\nTask: " + job +
+        "\nReply with ONLY the resulting text — no introduction, no explanation, no quotation marks around it, no markdown formatting.\n\nTEXT:\n" + text;
+      var ctl = aiRun = new AbortController();
+      aiPanel.classList.add("busy"); aiRes.hidden = false; aiBtns.textContent = ""; aiTxt.classList.add("wait"); aiTxt.textContent = "Thinking…";
+      AI(prompt, {
+        signal: ctl.signal, cache: false, modelTier: (task === "fix" || task === "title") ? "quick" : "default",
+        onText: function (o) { if (aiRun === ctl) { aiTxt.classList.remove("wait"); aiTxt.textContent = o.text } }
+      }).then(function (r) {
+        if (aiRun !== ctl) return;
+        aiRun = null; aiPanel.classList.remove("busy"); aiTxt.classList.remove("wait");
+        var out = String(r.text || "").trim(); aiTxt.textContent = out;
+        if (out) aiOffer(task, useSel, out, c);
+      }).catch(function (e) { if (!e || e.code !== "cancelled") aiFail(e) });
+    }
+    function aiFail(e) {
+      aiRun = null; aiPanel.classList.remove("busy");
+      var code = e && e.code;
+      if (code === "not_granted") { AI = null; aiBtn.hidden = aiSep.hidden = true; closeAI(); toast("Claude help is turned off for this page"); return }
+      aiMsg(code === "rate_limited" ? (e.reason === "usage_limit" ? "You’ve reached your Claude usage limit for now." : "Too many requests — wait a moment and try again.")
+        : code === "prompt_too_large" ? "That’s too much text — select a smaller part."
+          : "Something went wrong. Please try again.");
+    }
+
+    /* what you can do with the answer */
+    function aiOffer(task, useSel, text, c) {
+      aiBtns.textContent = "";
+      function btn(label, cls, fn) { var b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = label; b.onclick = fn; aiBtns.append(b) }
+      if (task === "title") btn("Use as title", "btn pri", function () { aiApply(function () { title.value = text.replace(/^["“”']+|["“”']+$/g, "").trim() }, "Title updated") });
+      else if (useSel) btn("Replace selection", "btn pri", function () { aiReplace(c, text) });
+      else btn(task === "summary" ? "Insert at top" : "Insert below", "btn pri", function () { aiApply(function () { aiAddParas(text, task === "summary") }, "Added to your note") });
+      btn("Copy", "btn", function () { aiCopy(text) });
+      btn("Close", "btn", closeAI);
+    }
+    /* every change goes through here so Undo brings the old version back */
+    function aiApply(fn, msg) { flush(); fn(); commit(); closeAI(); toast(msg, "Undo", undo) }
+    function aiAddParas(text, top) {
+      var frag = document.createDocumentFragment();
+      text.split(/\r?\n/).forEach(function (line) {
+        var d = document.createElement("div");
+        if (line) d.textContent = line; else d.append(document.createElement("br"));
+        frag.append(d);
+      });
+      wrapStray();
+      if (top) ed.insertBefore(frag, ed.firstChild); else ed.append(frag);
+      ed.classList.remove("empty");
+    }
+    function aiReplace(c, text) {
+      if (!c.range || !ed.contains(c.range.startContainer)) { aiMsg("The selection changed — select the text again and re-run."); return }
+      if (c.range.cloneContents().querySelector("img,.cap")) { aiMsg("The selection includes a photo — select only the text."); return }
+      aiApply(function () {
+        try { ed.focus({ preventScroll: true }) } catch (e) { }   /* focus first: some browsers move the cursor when focus arrives */
+        var s = getSelection(); s.removeAllRanges(); s.addRange(c.range);
+        document.execCommand("insertText", false, text);
+      }, "Replaced");
+    }
+    function aiCopy(t) {
+      function fallback() {
+        var ta = document.createElement("textarea"), ok = false;
+        ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.append(ta); ta.select();
+        try { ok = document.execCommand("copy") } catch (e) { }
+        ta.remove(); toast(ok ? "Copied" : "Couldn’t copy — select the text and copy it yourself");
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast("Copied") }, fallback);
+      else fallback();
+    }
+
+    /* the panel */
+    aiPanel.addEventListener("pointerdown", function (e) { if (e.target.closest("button")) e.preventDefault() });   /* keep your selection */
+    aiPanel.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b || b.disabled) return;
+      if (b.id === "aiClose") closeAI();
+      else if (b.dataset.t) runAI(b.dataset.t);
+      else if (b.id === "aiGo") runAI("custom", aiQ.value);
+    });
+    aiQ.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); runAI("custom", aiQ.value) } });
+    document.addEventListener("selectionchange", function () {   /* picking new text while the panel is open updates what it will act on */
+      if (aiPanel.hidden || aiPanel.classList.contains("busy") || !aiRes.hidden) return;
+      var c = aiContext();
+      if (c.sel) { aiData = c; aiShowContext() }
+    });
+
+    /* Writing pad — Editor and page event wiring (typing, paste, selection, resize, photo picker). */
+
+    /* ---------- editor behaviour ---------- */
+    ed.addEventListener("input", function (e) {
+      if (e.inputType === "insertParagraph") fixNewBlock();
+      else if (e.inputType === "insertText" && (e.data === " " || e.data === "\u00a0")) mdShortcut();
+      edit();
+    });
+    ed.addEventListener("focusin", function () { choose(null) });
+    ed.addEventListener("beforeinput", function (e) {
+      if (/^format/.test(e.inputType) && !/^format(Bold|Italic|Underline)$/.test(e.inputType)) e.preventDefault();
+      else if (e.inputType === "historyUndo") { e.preventDefault(); undo() }
+      else if (e.inputType === "historyRedo") { e.preventDefault(); redo() }
+    });
+    ed.addEventListener("paste", function (e) {
+      e.preventDefault();
+      document.execCommand("insertText", false, ((e.clipboardData || window.clipboardData).getData("text/plain") || "").replace(/\r/g, ""));
+    });
+    ed.addEventListener("dragstart", function (e) { if (e.target.nodeName === "IMG") e.preventDefault() });
+    ed.addEventListener("drop", function (e) { if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) e.preventDefault() });
+    document.addEventListener("selectionchange", function () {
+      var s = getSelection();
+      if (s && s.rangeCount && ed.contains(s.anchorNode)) { lastR = s.getRangeAt(0).cloneRange(); fmtState() }
+    });
+    title.addEventListener("input", edit);
+    $("#new").onclick = add;
+    $("#back").onclick = back;
+    view.onclick = function () { view.hidden = true };
+    $("#q").addEventListener("input", function (e) { q = e.target.value.toLowerCase(); renderList() });
+    window.addEventListener("resize", place);
+    document.addEventListener("visibilitychange", function () { if (document.hidden) flush() });
+    window.addEventListener("pagehide", flush);
+    if (window.ResizeObserver) new ResizeObserver(place).observe(ed);
+    pic.addEventListener("change", function () {
+      var files = Array.prototype.slice.call(pic.files || []), out = [], snap = cur; pic.value = "";
+      (function next(i) {
+        if (i >= files.length) { if (cur === snap) insertPhotos(out); return }
+        shrink(files[i], function (d) { if (d) out.push(d); next(i + 1) });
+      })(0);
+    });
+
+    /* Writing pad — Start-up. Loaded last. */
+
+    load();
+    var l0 = live();
+    if (!l0.length) add(); else select(l0[0].id, false);
+    setTimeout(cleanupPhotos, 3000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+/* Writing pad — the "Ask Claude" panel */
+.ibt[hidden],
+.vs[hidden] {
+    display: none
+}
+
+.aiwrap {
+    position: relative;
+    height: 0;
+    flex: none;
+    z-index: 25
+}
+
+#ai {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: min(440px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: min(70vh, 520px);
+    overflow-y: auto;
+    padding: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .2)
+}
+
+#ai[hidden] {
+    display: none
+}
+
+.aih {
+    display: flex;
+    align-items: center;
+    justify-content: space-between
+}
+
+.aictx {
+    font-size: 13px;
+    color: var(--muted)
+}
+
+.aiact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px
+}
+
+.aiact button {
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    background: none;
+    color: inherit;
+    padding: 6px 12px;
+    font: 13px system-ui, sans-serif;
+    cursor: pointer
+}
+
+.aiact button:hover:not(:disabled) {
+    background: var(--bg)
+}
+
+.aiact button:disabled {
+    opacity: .4;
+    cursor: default
+}
+
+.aiask {
+    display: flex;
+    gap: 6px
+}
+
+#aiQ {
+    flex: 1;
+    min-width: 0;
+    font: 16px system-ui, sans-serif;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 10px;
+    outline: 0
+}
+
+#aiRes {
+    border-top: 1px solid var(--line);
+    padding-top: 10px
+}
+
+#aiRes[hidden] {
+    display: none
+}
+
+#aiTxt {
+    white-space: pre-wrap;
+    max-height: 240px;
+    overflow-y: auto;
+    font: 16px/1.55 Georgia, "Iowan Old Style", serif;
+    user-select: text;
+    -webkit-user-select: text
+}
+
+#aiTxt.wait {
+    color: var(--muted);
+    font-style: italic
+}
+
+.aibtns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px
+}
+
+.btn.pri {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on)
+}
+
+#ai.busy .aiact button,
+#ai.busy #aiGo {
+    opacity: .5;
+    pointer-events: none
+}
